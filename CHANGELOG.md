@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:15.000557
-+ Revised: 	2026/12/23 18:39:20.048694
++ Revised: 	2026/12/23 22:16:51.156513
 -->
 
 # Changelog
@@ -36,3 +36,7 @@ follow [Semantic Versioning](https://semver.org/).
 - Added the living logo to a layout that has no grid yet. It stays still when animations are off in Windows.
 - Changed the list of monitors into a small map: each stands where it does on the desk, and a click uses it or leaves it
   alone.
+
+### Changed
+
+- Changed the license to PBL v2.1.
