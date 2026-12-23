@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 21:48:24.937050
-+ Revised: 	2026/12/23 21:48:24.937050
++ Revised: 	2026/12/23 23:11:55.484185
 -->
 
 # Reixa user guide
@@ -102,5 +102,4 @@ Uninstalling leaves them. Delete the folder to remove everything.
 
 ## Help
 
-Open an issue on [GitHub](https://github.com/Ran-n/reixa/issues), [GitLab](https://gitlab.com/Ran-n/reixa/-/issues) or
-[Codeberg](https://codeberg.org/ran-n/reixa/issues), with `reixa.log`. It can name folders, and so your Windows user name: look at it first.
+Open an issue on [GitHub](https://github.com/Ran-n/reixa/issues) or [GitLab](https://gitlab.com/Ran-n/reixa/-/issues), with `reixa.log`. It can name folders, and so your Windows user name: look at it first.

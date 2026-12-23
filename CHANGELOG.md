@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:15.000557
-+ Revised: 	2026/12/23 22:16:51.156513
++ Revised: 	2026/12/23 23:11:55.634514
 -->
 
 # Changelog
@@ -54,3 +54,5 @@ follow [Semantic Versioning](https://semver.org/).
 - Fixed a failed save showing the system's own words instead of a sentence in the chosen language, and filling the log.
 - Fixed the lit cells staying on the screen when a program ended while its window was being dragged.
 - Fixed the asset-name tool failing to build by itself, as the installer script builds it.
+- Fixed the window mixing light and dark when Windows is in dark mode, and the language being set before the window
+  existed.

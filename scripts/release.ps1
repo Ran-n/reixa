@@ -1,7 +1,7 @@
 <#
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 09:12:32.621895
-+ Revised: 	2026/12/23 22:16:50.640569
++ Revised: 	2026/12/23 23:11:55.538205
 #>
 
 # The maintainer's half of a release, run after the release workflow (.github/workflows/release.yml)
@@ -10,11 +10,7 @@
 #   3 checks each exe's build attestation    4 signs the two exes with the release key
 #   5 verifies the two signatures            6 uploads the two .minisig files to the draft
 #   7 creates the GitLab release             8 publishes the GitHub draft
-#   9 creates the Codeberg release, last because the app never asks Codeberg, whose quota can refuse
-#     it. If Codeberg refuses a file for the account's quota, the script deletes this repository's
-#     oldest release files, only as many as the rest needs, notes on each stripped release that
-#     GitHub has every file, and goes on (scripts/codeberg-quota.ps1)
-#   10 checks each forge lists every file at its size
+#   9 checks each forge lists every file at its size
 # A file that fails a check is never signed. The signing key is GPG-encrypted in
 # ~/.release-keys/reixa-release-signing.key.gpg; gpg decrypts it straight into reixa-sign
 # through a pipe in Git Bash (PowerShell 5.1 would re-encode the bytes), so it is never written to a
@@ -26,8 +22,7 @@
 #   .\scripts\release.ps1 -SigningKey <file>     another encrypted key file
 #
 # Needs: gpg holding the maintainer's key (the fingerprint on CONTRIBUTORS' GPG line), with no prompt;
-# Git Bash; gh and glab, signed in; b3sum (cargo install b3sum --version 1.8.7 --locked); curl.exe;
-# and, for Codeberg, the environment variable CODEBERG_TOKEN.
+# Git Bash; gh and glab, signed in; b3sum (cargo install b3sum --version 1.8.7 --locked); curl.exe.
 
 param(
     [string]$Version,
@@ -39,12 +34,8 @@ param(
 
 $GitHubRepo = 'Ran-n/reixa'
 $GitLabRepo = 'Ran-n/reixa'
-$CodebergRepo = 'ran-n/reixa'
-$CodebergApi = "https://codeberg.org/api/v1/repos/$CodebergRepo"
-$CodebergQuotaApi = 'https://codeberg.org/api/v1/user/quota'
 
 . "$PSScriptRoot\release-common.ps1"
-. "$PSScriptRoot\codeberg-quota.ps1"
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
@@ -97,58 +88,6 @@ function Compare-Forge {
     return $problems
 }
 
-function Invoke-Codeberg {
-    # One Forgejo API call. The token goes in a header; the answer's body is returned, and a status
-    # other than 2xx throws with that body.
-    param([string]$Method, [string]$Url, [string]$JsonFile, [string]$Upload, [string]$ResponseFile)
-    $curlArguments = @('-sS', '-X', $Method, '-H', "Authorization: token $env:CODEBERG_TOKEN", '-o', $ResponseFile, '-w', '%{http_code}')
-    if ($JsonFile) { $curlArguments += @('-H', 'Content-Type: application/json', '--data-binary', "@$JsonFile") }
-    if ($Upload) { $curlArguments += @('-F', "attachment=@$Upload") }
-    $curlArguments += $Url
-    $status = & curl.exe @curlArguments
-    $body = Get-Content -LiteralPath $ResponseFile -Raw
-    if ($LASTEXITCODE -ne 0 -or "$status" -notmatch '^2\d\d$') {
-        throw "Codeberg answered '$status' to $Method $($Url -replace '\?.*$', ''): $body"
-    }
-    return $body
-}
-
-function Get-CodebergReleases {
-    # Every release of the repository, page by page.
-    param([string]$ResponseFile)
-    $all = @()
-    for ($page = 1; ; $page++) {
-        $body = Invoke-Codeberg -Method GET -Url "$CodebergApi/releases?limit=50&page=$page" -ResponseFile $ResponseFile
-        $found = @($body | ConvertFrom-Json | ForEach-Object { $_ })
-        if ($found.Count -eq 0) { return , $all }
-        $all += $found
-    }
-}
-
-function Clear-CodebergRoom {
-    # Makes room for $ToUpload bytes by the rule in codeberg-quota.ps1: deletes the files it chooses,
-    # then adds the GitHub line to each stripped release's notes.
-    param([long]$ToUpload, [string]$ResponseFile, [string]$PayloadFile)
-    $quota = Invoke-Codeberg -Method GET -Url $CodebergQuotaApi -ResponseFile $ResponseFile | ConvertFrom-Json
-    $needed = Get-CodebergShortfall -Quota $quota -ToUpload $ToUpload
-    if ($needed -le 0) { throw "Codeberg refused a file for its quota, yet its quota has room for the $ToUpload bytes left; check it by hand" }
-    $releases = Get-CodebergReleases -ResponseFile $ResponseFile
-    $files = Select-CodebergFilesToFree -Releases $releases -KeepTag $tag -Needed $needed
-    Write-Host "  Codeberg's quota is $needed bytes short: deleting $($files.Count) old release files of this repository"
-    foreach ($file in $files) {
-        Invoke-Codeberg -Method DELETE -Url "$CodebergApi/releases/$($file.ReleaseId)/assets/$($file.AssetId)" -ResponseFile $ResponseFile | Out-Null
-        Write-Host "  deleted $($file.Tag) $($file.Name) ($($file.Size) bytes) from Codeberg"
-    }
-    foreach ($releaseId in @($files | ForEach-Object { $_.ReleaseId } | Select-Object -Unique)) {
-        $release = $releases | Where-Object { $_.id -eq $releaseId } | Select-Object -First 1
-        $notes = Get-NotesWithGitHubPointer -Body $release.body -Tag $release.tag_name -GitHubRepo $GitHubRepo
-        $payload = [ordered]@{ body = $notes } | ConvertTo-Json
-        [System.IO.File]::WriteAllText($PayloadFile, $payload, (New-Object System.Text.UTF8Encoding $false))
-        Invoke-Codeberg -Method PATCH -Url "$CodebergApi/releases/$releaseId" -JsonFile $PayloadFile -ResponseFile $ResponseFile | Out-Null
-        Write-Host "  noted on Codeberg's $($release.tag_name) that GitHub has every file"
-    }
-}
-
 # --- checks before anything runs --------------------------------------------------------------
 
 $manifestVersion = Get-AppVersion
@@ -182,9 +121,6 @@ if (-not (Test-Path -LiteralPath $GitBash -PathType Leaf)) { throw "Git Bash not
 # checked in a dry run too, so a missing key shows before anything else
 if (-not (Test-Path -LiteralPath $SigningKey -PathType Leaf)) {
     throw "no signing key at ${SigningKey}: the GPG-encrypted release key (docs/development.md, Signing keys); pass -SigningKey"
-}
-if (-not $DryRun) {
-    if (-not $env:CODEBERG_TOKEN) { throw 'CODEBERG_TOKEN is not set: a Codeberg token that can create releases' }
 }
 
 function ConvertTo-BashWord {
@@ -223,7 +159,7 @@ if ($FilesFrom) {
 $present = @(Get-ChildItem -LiteralPath $work -File | ForEach-Object { $_.Name })
 $missing = @($draftFiles | Where-Object { $present -notcontains $_ })
 # the files this script wrote in an earlier run in the same folder are allowed too
-$written = @('release-notes.md', 'codeberg-release.json', 'codeberg-response.json')
+$written = @('release-notes.md')
 $unexpected = @($present | Where-Object { ($draftFiles + $sigFiles + $written) -notcontains $_ })
 if ($missing.Count -gt 0 -or $unexpected.Count -gt 0) {
     throw "the files in $work are wrong; missing: [$($missing -join ', ')]; unexpected: [$($unexpected -join ', ')]"
@@ -311,46 +247,9 @@ Invoke-Change -Description "gh release edit $tag --repo $GitHubRepo --draft=fals
     if ($LASTEXITCODE -ne 0) { throw 'publishing the GitHub draft failed' }
 }
 
-# --- 9 Codeberg ---------------------------------------------------------------------------------
+# --- 9 each forge lists every file at its size ----------------------------------------------------
 
-Step '9. the Codeberg release'
-$codebergPayload = Join-Path $work 'codeberg-release.json'
-$codebergResponse = Join-Path $work 'codeberg-response.json'
-$payload = [ordered]@{
-    tag_name = $tag
-    name = $releaseTitle
-    body = $notes
-    draft = $false
-    prerelease = $false
-} | ConvertTo-Json
-[System.IO.File]::WriteAllText($codebergPayload, $payload, (New-Object System.Text.UTF8Encoding $false))
-
-Invoke-Change -Description "POST $CodebergApi/releases, then POST .../releases/<id>/assets for each of the six files" -Action {
-    $created = Invoke-Codeberg -Method POST -Url "$CodebergApi/releases" -JsonFile $codebergPayload -ResponseFile $codebergResponse
-    $releaseId = ($created | ConvertFrom-Json).id
-    if (-not $releaseId) { throw 'Codeberg created the release but gave no id' }
-    $madeRoom = $false
-    for ($index = 0; $index -lt $allPaths.Count; $index++) {
-        $path = $allPaths[$index]
-        $leaf = Split-Path -Leaf $path
-        $url = "$CodebergApi/releases/$releaseId/assets?name=$([System.Uri]::EscapeDataString($leaf))"
-        try {
-            Invoke-Codeberg -Method POST -Url $url -Upload $path -ResponseFile $codebergResponse | Out-Null
-        } catch {
-            # room is made once, for this file and every one after it; a second refusal stops here
-            if ($madeRoom -or "$_" -notmatch "'413'.*quota exceeded") { throw }
-            $left = ($allPaths[$index..($allPaths.Count - 1)] | ForEach-Object { (Get-Item -LiteralPath $_).Length } | Measure-Object -Sum).Sum
-            Clear-CodebergRoom -ToUpload $left -ResponseFile $codebergResponse -PayloadFile $codebergPayload
-            $madeRoom = $true
-            Invoke-Codeberg -Method POST -Url $url -Upload $path -ResponseFile $codebergResponse | Out-Null
-        }
-        Write-Host "  uploaded $leaf to Codeberg"
-    }
-}
-
-# --- 10 each forge lists every file at its size ----------------------------------------------------
-
-Step '10. what each forge lists'
+Step '9. what each forge lists'
 if ($DryRun) {
     Write-Host '  dry run, not checked: the forges have nothing to list yet'
 } else {
@@ -375,22 +274,16 @@ if ($DryRun) {
     }
     $problems += @(Compare-Forge -Listed $listed -Expected $expected | ForEach-Object { "GitLab: $_" })
 
-    $codebergBody = Invoke-Codeberg -Method GET -Url "$CodebergApi/releases/tags/$tag" -ResponseFile $codebergResponse
-    $codebergJson = $codebergBody | ConvertFrom-Json
-    $listed = @{}
-    foreach ($asset in $codebergJson.assets) { $listed[$asset.name] = [long]$asset.size }
-    $problems += @(Compare-Forge -Listed $listed -Expected $expected | ForEach-Object { "Codeberg: $_" })
-
     if ($problems.Count -gt 0) {
         $problems | ForEach-Object { Write-Host "  PROBLEM $_" }
         throw 'a forge doesn''t list the release as it should; check it by hand'
     }
-    Write-Host "  GitHub, GitLab and Codeberg each list all $($expected.Count) files at the right sizes"
+    Write-Host "  GitHub and GitLab each list all $($expected.Count) files at the right sizes"
 }
 
 Write-Host ''
 if ($DryRun) {
     Write-Host "Dry run finished. Nothing was signed, uploaded, created or published. Files checked: $work"
 } else {
-    Write-Host "Released $releaseTitle on GitHub, GitLab and Codeberg. Files: $work"
+    Write-Host "Released $releaseTitle on GitHub and GitLab. Files: $work"
 }

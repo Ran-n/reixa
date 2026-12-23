@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 21:47:54.904793
-+ Revised: 	2026/12/23 22:16:48.907277
++ Revised: 	2026/12/23 23:11:55.588453
 */
 
 //! One run of the app: the start, the tray and the window, and the clean end. Reixa lives in the tray; its
@@ -133,8 +133,9 @@ fn live(places: &Places, instance: Instance, arguments: &[String]) -> Result<(),
 
 fn build(places: &Places, document: Document) -> Result<Screen, Box<dyn Error>> {
     let spoken = language::of(&document.settings.language);
-    select(spoken);
     let window = ReixaWindow::new()?;
+    // Slint knows its translations only once a window exists
+    select(spoken);
     let tray = ReixaTray::new()?;
     let keeper = Keeper::start(document, places.layouts(), |s| {
         // Fails only when the interface has ended, and then there is nothing to draw on.

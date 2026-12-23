@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 21:48:24.615680
-+ Revised: 	2026/12/23 22:16:50.799234
++ Revised: 	2026/12/23 23:11:55.442167
 -->
 
 # Development guide
@@ -18,7 +18,6 @@ How to build, test and release Reixa. Start with [Layout](#layout).
 |---|---|---|
 | GitHub | `https://github.com/Ran-n/reixa.git` | `git@github.com:Ran-n/reixa.git` |
 | GitLab | `https://gitlab.com/Ran-n/reixa.git` | `git@gitlab.com:Ran-n/reixa.git` |
-| Codeberg | `https://codeberg.org/ran-n/reixa.git` | `git@codeberg.org:ran-n/reixa.git` |
 
 You need Rust (the version is pinned in `rust-toolchain.toml`) and the Visual Studio Build Tools with the C++ workload.
 
@@ -85,7 +84,7 @@ README's picture from them. The logo is drawn twice, in `assets/logo-animated.sv
 2. Set the version with `cargo set-version --workspace X.Y.Z` and give it its section in CHANGELOG.md. Commit.
 3. Tag it (`git tag -a vX.Y.Z -m vX.Y.Z`) and push the branch and the tag to every forge.
 4. `release.yml` checks the tag, builds both files, tests the installer, attests them and makes a draft release.
-5. From the tag's checkout, run `scripts/release.ps1`. It checks the draft's files, signs them, publishes on the three forges and checks the result.
+5. From the tag's checkout, run `scripts/release.ps1`. It checks the draft's files, signs them, publishes on both forges and checks the result.
 
 `packaging/windows/build-installer.ps1` builds the installer and `test-installer.ps1` tests it. The test refuses to run where Reixa is installed.
 

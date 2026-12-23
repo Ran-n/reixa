@@ -31,10 +31,7 @@ export component ReixaWindow inherits Window {
     changed times-away => { nowhere.focus(); }
     function follow-theme() {
         Palette.color-scheme = root.theme == 1 ? ColorScheme.light : root.theme == 2 ? ColorScheme.dark : ColorScheme.unknown;
-        Look.dark = Palette.color-scheme == ColorScheme.dark;
     }
-    property <bool> is-dark: Palette.color-scheme == ColorScheme.dark;
-    changed is-dark => { Look.dark = self.is-dark; }
 
     in property <[string]> layouts;
     in property <int> active;

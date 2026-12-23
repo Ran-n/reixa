@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:52.674162
-+ Revised: 	2026/12/23 21:47:54.205920
++ Revised: 	2026/12/23 23:11:55.361570
 -->
 
 <div align="center">
@@ -17,7 +17,7 @@ It is for people who keep many windows open at once on Windows.
 
 **[Download for Windows](https://github.com/Ran-n/reixa/releases/latest)**
 
-[GitHub releases](https://github.com/Ran-n/reixa/releases) · [GitLab releases](https://gitlab.com/Ran-n/reixa/-/releases) · [Codeberg releases](https://codeberg.org/ran-n/reixa/releases)
+[GitHub releases](https://github.com/Ran-n/reixa/releases) · [GitLab releases](https://gitlab.com/Ran-n/reixa/-/releases)
 
 [![Latest version](https://img.shields.io/github/v/release/Ran-n/reixa?label=version&color=3247d6)](CHANGELOG.md)
 
@@ -54,8 +54,7 @@ Arranging a dozen windows takes minutes, and one careless drag undoes it. Reixa 
 ## Download and install
 
 Reixa is for Windows 10 (version 1809) or newer, 64-bit. Get it from the
-[latest release](https://github.com/Ran-n/reixa/releases/latest), or from [GitLab](https://gitlab.com/Ran-n/reixa/-/releases) or
-[Codeberg](https://codeberg.org/ran-n/reixa/releases).
+[latest release](https://github.com/Ran-n/reixa/releases/latest), or from [GitLab](https://gitlab.com/Ran-n/reixa/-/releases).
 
 | File (`X.Y.Z` is the version) | What it is |
 |---|---|
@@ -164,8 +163,8 @@ A bar at the top of the window offers each new version. **Update and restart** i
 <details>
 <summary><b>How do I report a problem?</b></summary>
 
-Open an issue on [GitHub](https://github.com/Ran-n/reixa/issues), [GitLab](https://gitlab.com/Ran-n/reixa/-/issues) or
-[Codeberg](https://codeberg.org/ran-n/reixa/issues). [CONTRIBUTING.md](CONTRIBUTING.md#reporting-bugs) says what to include.
+Open an issue on [GitHub](https://github.com/Ran-n/reixa/issues) or [GitLab](https://gitlab.com/Ran-n/reixa/-/issues).
+[CONTRIBUTING.md](CONTRIBUTING.md#reporting-bugs) says what to include.
 
 </details>
 

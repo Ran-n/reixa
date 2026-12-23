@@ -1,5 +1,9 @@
+import { Palette } from "std-widgets.slint";
+
 export global Look {
-    in-out property <bool> dark;
+    // Whatever the buttons and boxes are drawn in: while the scheme is left to Windows, only the palette's colours
+    // tell which one is in force. Its text is white in the dark.
+    out property <bool> dark: Palette.foreground == Colors.white;
     out property <color> back: dark ? #1b1c20 : #ffffff;
     out property <color> ink: dark ? #eff0f2 : #1b1c20;
     out property <color> soft: dark ? #a0a4ad : #666a73;
