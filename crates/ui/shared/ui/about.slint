@@ -15,7 +15,7 @@ export global About {
     in property <bool> moving: true;
 }
 
-component Link inherits Text {
+export component Link inherits Text {
     in property <string> url;
     color: Look.accent;
     font-size: 13px;
@@ -57,7 +57,7 @@ export component AboutPanel inherits VerticalLayout {
     }
     Rectangle { height: 10px; }
     HorizontalLayout { alignment: center; Button { text: root.licence-open ? @tr("Close the licence") : @tr("Read the licence"); clicked => { root.read-licence(); } } }
-    Note { text: "PayBack License (PBL) 2.0"; horizontal-alignment: center; }
+    Note { text: "PayBack License (PBL) v2.1"; horizontal-alignment: center; }
     if About.source != "": HorizontalLayout {
         alignment: center;
         spacing: 14px;
@@ -73,7 +73,7 @@ export component LicencePage inherits VerticalLayout {
     alignment: start;
     padding: 20px;
     spacing: 12px;
-    Heading { text: "PayBack License (PBL) 2.0"; font-size: 18px; }
+    Heading { text: "PayBack License (PBL) v2.1"; font-size: 18px; }
     Note { text: About.licence; }
     Heading { text: @tr("Third-party licences"); }
     HorizontalLayout { alignment: start; AboutSlint { width: 180px; height: 90px; } }

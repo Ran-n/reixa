@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:55:20.823092
-+ Revised: 	2026/12/23 15:49:18.570538
++ Revised: 	2026/12/23 22:16:49.411579
 */
 
 //! The thread that owns the saved document and keeps the windows in place. Everything else asks it.
@@ -30,11 +30,19 @@ enum Order {
     Change(Undo, Edit),
     Undo,
     TogglePause,
+    Allow(Holding),
     /// Take every window out of this grid.
     Empty(u32),
     /// Give a cell this window, or none.
     Fill((u32, Cell), Option<Handle>),
     Quit,
+}
+
+/// Whether windows may be held at all, which the licence decides.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Holding {
+    Allowed,
+    Locked,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -107,6 +115,10 @@ impl Keeper {
         self.send(Order::TogglePause);
     }
 
+    pub fn allow(&self, holding: Holding) {
+        self.send(Order::Allow(holding));
+    }
+
     pub fn empty(&self, grid: u32) {
         self.send(Order::Empty(grid));
     }
@@ -137,6 +149,7 @@ struct Work {
     engine: Engine,
     earlier: Vec<Vec<Layout>>,
     in_run: bool,
+    holding: Holding,
     /// The window in the user's hand; it is left alone until it is let go.
     dragged: Option<Handle>,
     orders: Sender<Order>,
@@ -155,6 +168,8 @@ impl Work {
             engine: Engine::default(),
             earlier: Vec::new(),
             in_run: false,
+            // until the licence has been looked at
+            holding: Holding::Locked,
             dragged: None,
             orders,
             listener: None,
@@ -196,10 +211,15 @@ impl Work {
                 }
             }
             Order::TogglePause => self.now.paused = !self.now.paused,
+            Order::Allow(holding) => self.holding = holding,
             Order::Empty(grid) => self.empty(grid),
             Order::Fill(target, window) => self.fill(target, window),
             Order::Quit => {}
         }
+    }
+
+    fn rests(&self) -> bool {
+        self.now.paused || self.holding == Holding::Locked
     }
 
     fn change(&mut self, undo: Undo, edit: Edit) {
@@ -239,7 +259,7 @@ impl Work {
     }
 
     fn dropped(&mut self, drag: Drag) {
-        if self.now.paused || !drag.moved {
+        if self.rests() || !drag.moved {
             return;
         }
         let monitors = areas(&self.now.monitors);
@@ -284,7 +304,7 @@ impl Work {
         let mut open: Vec<Open> = windows::open().into_iter().map(to_open).collect();
         open.iter_mut().filter(|w| Some(w.handle) == self.dragged).for_each(|w| w.state = State::Busy);
         self.now.choices = choices(&open);
-        if !self.now.paused {
+        if !self.rests() {
             self.put_back(&open);
         }
         self.now.seated = self.seated();
@@ -322,7 +342,14 @@ impl Work {
                 self.saved = self.now.document.clone();
                 self.now.save_error = None;
             }
-            Err(e) => self.now.save_error = Some(e.to_string()),
+            Err(e) => {
+                let why = e.to_string();
+                // tried again at every pulse, told once
+                if self.now.save_error.as_ref() != Some(&why) {
+                    log::error!("the layouts can't be saved: {why}");
+                }
+                self.now.save_error = Some(why);
+            }
         }
     }
 
@@ -334,7 +361,7 @@ impl Work {
     }
 
     fn share_targets(&self) {
-        let cells = if self.now.paused { Vec::new() } else { self.now.cells.iter().map(|c| to_edges(c.2)).collect() };
+        let cells = if self.rests() { Vec::new() } else { self.now.cells.iter().map(|c| to_edges(c.2)).collect() };
         let mut targets = self.targets.lock().unwrap_or_else(PoisonError::into_inner);
         (targets.cells, targets.key) = (cells, held_key(self.now.document.settings.drag_key));
     }

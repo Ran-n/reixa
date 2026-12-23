@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 18:04:20.282274
-+ Revised: 	2026/12/23 18:39:21.573563
++ Revised: 	2026/12/23 21:47:54.409812
 */
 
 //! What the About section says that isn't a translated text.
@@ -33,7 +33,7 @@ pub fn others() -> Vec<(&'static str, &'static str, &'static str)> {
 pub fn fill(window: &ReixaWindow) {
     let about = About::get(window);
     about.set_version(env!("CARGO_PKG_VERSION").into());
-    about.set_released(option_env!("REIXA_RELEASE").is_some());
+    about.set_released(reixa_update::build() != reixa_update::Build::Source);
     about.set_source(env!("CARGO_PKG_REPOSITORY").into());
     // its ruled lines are longer than the page is wide
     about.set_licence(LICENCE.trim().replace(&"─".repeat(77), &"─".repeat(40)).into());

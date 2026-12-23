@@ -1,0 +1,69 @@
+// New versions: the banner across the top of the window and Settings › Updates. A global, so both
+// reach the Rust side without passing each callback through ReixaWindow. Every sentence here is worded
+// by the Rust side (reixa-ui-update, with reixa-ui-texts), in the current language.
+
+export enum UpdateBanner {
+    hidden,
+    // a newer version is out: Update and restart, Skip this version, ×
+    offer,
+    // it is downloading: Cancel
+    downloading,
+    // an old copy installed for all users is still there, its icons opening the old version:
+    // Remove the old copy, ×
+    old-copy,
+    // this run is a newer version than the last one: "Updated to Reixa 0.13.1.", ×
+    updated,
+    // the verified program is being put in place: no buttons, the step can't be stopped
+    installing,
+    // installed, waiting for the restart: Restart now
+    installed,
+    // a refused or failed update, or a check the user asked for that failed: the sentence, ×
+    problem,
+}
+
+export global Update {
+    // Settings › Updates
+    // a build from source: no update controls at all, only the version and what to do instead
+    in property <bool> source-build;
+    // "Version 0.11.0 · release build for windows-x86_64"
+    in property <string> version-line;
+    // what the last check found, or why it failed
+    in property <string> status-line;
+    in property <bool> automatic: true;
+    // a check is under way: Check now waits
+    in property <bool> checking;
+    // the version being skipped; Settings offers "Stop skipping" while it isn't empty
+    in property <string> skipped;
+    // a newer version can be installed: Settings shows Update and restart too
+    in property <bool> available;
+    // a download or an install is under way: Check now waits
+    in property <bool> downloading;
+    // only while the download fetches: Cancel works until the program is replaced
+    in property <bool> cancellable;
+
+    // the banner
+    in property <UpdateBanner> banner;
+    in property <string> banner-text;
+
+    callback check-now();
+    callback set-automatic(bool);
+    callback stop-skipping();
+    // Update and restart, from the banner or Settings
+    callback install();
+    // the installed update starts now: the window closes as every quit does
+    callback restart-now();
+    // stops the download and deletes what came
+    callback cancel();
+    // Skip this version: quiet until a newer one
+    callback skip();
+    // ×: hidden until the next start or another version
+    callback dismiss();
+    // runs the old all-users copy's uninstaller, which asks for administrator rights
+    callback remove-old-copy();
+    // × on the old-copy banner: hidden until the next start
+    callback dismiss-old-copy();
+    // × on the updated banner: gone for good, it is said once
+    callback dismiss-updated();
+    // × on a problem: gone until the next check that fails
+    callback dismiss-problem();
+}

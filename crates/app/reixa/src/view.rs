@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:55:22.022152
-+ Revised: 	2026/12/23 18:39:21.308593
++ Revised: 	2026/12/23 21:47:56.481658
 */
 
 //! Turns what the keeper knows into what the window draws.
@@ -78,7 +78,9 @@ pub fn draw(window: &ReixaWindow, s: &Snapshot, chosen: Chosen) {
     window.set_left_panel(settings.panels.left);
     window.set_right_panel(settings.panels.right);
     window.set_more_options(settings.panels.more);
-    window.set_message(s.save_error.as_deref().unwrap_or_default().into());
+    let unsaved =
+        s.save_error.as_ref().map(|_| reixa_ui_texts::not_saved(crate::language::of(&s.document.settings.language)));
+    window.set_message(unsaved.unwrap_or_default().into());
     window.set_settings(settings_view(settings, &s.refused));
     draw_picture(window, s, chosen);
     draw_grid(window, s, chosen);

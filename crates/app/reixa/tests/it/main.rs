@@ -1,10 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:55:22.402719
-+ Revised: 	2026/12/23 18:39:21.881719
++ Revised: 	2026/12/23 22:16:49.966069
 */
 
 //! Draws the window without showing it. The pictures go to `target/pictures` to be looked at.
+
+mod pages;
 
 use std::cell::Cell as Changing;
 use std::rc::Rc;
@@ -23,6 +25,9 @@ use slint::platform::{Platform, PlatformError, PointerEventButton, WindowAdapter
 use slint::{PhysicalSize, Rgb8Pixel};
 
 const SIZE: PhysicalSize = PhysicalSize { width: 1140, height: 620 };
+
+/// What a window drew.
+type Picture = Vec<Rgb8Pixel>;
 
 struct Paper(Rc<MinimalSoftwareWindow>);
 
@@ -79,7 +84,7 @@ fn desk() -> Snapshot {
     Snapshot { document, monitors, seated, choices, cells, ..Snapshot::default() }
 }
 
-fn picture(paper: &MinimalSoftwareWindow, name: &str) -> Vec<Rgb8Pixel> {
+fn picture(paper: &MinimalSoftwareWindow, name: &str) -> Picture {
     slint::platform::update_timers_and_animations();
     paper.request_redraw();
     let size = paper.size();
@@ -113,7 +118,7 @@ fn settle(paper: &MinimalSoftwareWindow) {
 }
 
 /// Opens the list on an empty cell and picks from it; the pick has to reach the program.
-fn click_a_cell(paper: &MinimalSoftwareWindow, window: &ReixaWindow) -> Vec<Rgb8Pixel> {
+fn click_a_cell(paper: &MinimalSoftwareWindow, window: &ReixaWindow) -> Picture {
     let picked = Rc::new(std::cell::RefCell::new(None));
     let p = Rc::clone(&picked);
     window.on_fill_cell(move |handle| *p.borrow_mut() = Some(handle));
@@ -144,7 +149,7 @@ fn leave_the_name_box(paper: &MinimalSoftwareWindow, window: &ReixaWindow) {
 }
 
 /// About: midday, sunset, night and dawn, both looks, the licence, and a narrow window.
-fn walk_through_about(paper: &MinimalSoftwareWindow, window: &ReixaWindow, s: &mut Snapshot) -> Vec<Vec<Rgb8Pixel>> {
+fn walk_through_about(paper: &MinimalSoftwareWindow, window: &ReixaWindow, s: &mut Snapshot) -> Vec<Picture> {
     let start = CLOCK.get();
     let mut seen = Vec::new();
     for (name, ms) in [("midday", 0), ("sunset", 3200), ("night", 5250), ("dawn", 8400)] {
@@ -155,6 +160,7 @@ fn walk_through_about(paper: &MinimalSoftwareWindow, window: &ReixaWindow, s: &m
     assert!(picture(paper, "about-midday-gl") == seen[0], "a day ends as it began");
     s.document.settings.theme = Theme::Light;
     view::draw(window, s, Chosen::default());
+    settle(paper);
     seen.push(picture(paper, "about-light-gl"));
     click(paper, (970.0, 455.0));
     // the buttons fade from one look to the next
@@ -198,11 +204,7 @@ fn every_licence_can_be_read() {
 }
 
 /// Both panels folded with one monitor, then a layout without a grid.
-fn one_monitor_and_none_yet(
-    paper: &MinimalSoftwareWindow,
-    window: &ReixaWindow,
-    mut s: Snapshot,
-) -> [Vec<Rgb8Pixel>; 2] {
+fn one_monitor_and_none_yet(paper: &MinimalSoftwareWindow, window: &ReixaWindow, mut s: Snapshot) -> [Picture; 2] {
     s.document.settings.panels = Panels { left: false, right: false, more: false };
     s.document.layouts[0].hidden_monitors = vec!["B".into(), "C".into(), "D".into()];
     s.document.settings.theme = Theme::Light;
@@ -213,6 +215,22 @@ fn one_monitor_and_none_yet(
     (s.cells, s.seated) = (Vec::new(), Vec::new());
     view::draw(window, &s, Chosen::default());
     [folded, picture(paper, "new-layout")]
+}
+
+/// The key page and the update bar, dark and then light.
+fn new_pages(paper: &MinimalSoftwareWindow, window: &ReixaWindow, s: &mut Snapshot) -> Vec<Picture> {
+    let mut seen = Vec::new();
+    for (theme, look) in [(Theme::Dark, "dark"), (Theme::Light, "light")] {
+        s.document.settings.theme = theme;
+        view::draw(window, s, Chosen::default());
+        settle(paper);
+        seen.extend(pages::update_bar(paper, window, look));
+        seen.extend(pages::key_page(paper, window, look));
+    }
+    seen.push(pages::settings_without_a_licence(paper, window));
+    pages::licensed(window);
+    settle(paper);
+    seen
 }
 
 /// Slint takes one platform per process, so every state is drawn in one test.
@@ -234,6 +252,8 @@ fn every_state_draws_differently() {
     let mut seen = vec![picture(&paper, "light")];
     s.document.settings.theme = Theme::Dark;
     view::draw(&window, &s, chosen);
+    // the buttons fade from one look to the next
+    settle(&paper);
     seen.push(picture(&paper, "dark"));
     slint::select_bundled_translation("gl").unwrap();
     seen.push(picture(&paper, "dark-gl"));
@@ -246,6 +266,7 @@ fn every_state_draws_differently() {
     window.set_in_settings(true);
     seen.extend(walk_through_about(&paper, &window, &mut s));
     window.set_in_settings(false);
+    seen.extend(new_pages(&paper, &window, &mut s));
     slint::select_bundled_translation("").unwrap();
     seen.extend(one_monitor_and_none_yet(&paper, &window, s));
     for (i, a) in seen.iter().enumerate() {

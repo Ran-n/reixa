@@ -1,0 +1,39 @@
+import { Button } from "std-widgets.slint";
+import { Look } from "theme.slint";
+import { IconButton, Shapes } from "parts.slint";
+import { Update, UpdateBanner } from "update.slint";
+
+// What the updater has to say, across the top of the window and above every page.
+export component UpdateBar inherits Rectangle {
+    background: Look.tint;
+    vertical-stretch: 0;
+    HorizontalLayout {
+        padding: 6px;
+        padding-left: 16px;
+        spacing: 8px;
+        Text { text: Update.banner-text; color: Look.ink; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; min-height: 32px; accessible-role: text; accessible-label: self.text; }
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                spacing: 8px;
+                if Update.banner == UpdateBanner.installed: Button { text: @tr("Restart now"); primary: true; clicked => { Update.restart-now(); } }
+                if Update.banner == UpdateBanner.offer: Button { text: @tr("Update and restart"); primary: true; clicked => { Update.install(); } }
+                if Update.banner == UpdateBanner.offer: Button { text: @tr("Skip this version"); clicked => { Update.skip(); } }
+                if Update.banner == UpdateBanner.old-copy: Button { text: @tr("Remove the old copy"); primary: true; clicked => { Update.remove-old-copy(); } }
+                if Update.banner == UpdateBanner.downloading: Button { text: @tr("Cancel"); clicked => { Update.cancel(); } }
+                // a download stops with Cancel, and an install can't be stopped
+                if Update.banner != UpdateBanner.downloading && Update.banner != UpdateBanner.installing && Update.banner != UpdateBanner.installed: IconButton {
+                    shape: Shapes.cross;
+                    label: @tr("Hide");
+                    clicked => {
+                        if Update.banner == UpdateBanner.old-copy { Update.dismiss-old-copy(); }
+                        else if Update.banner == UpdateBanner.updated { Update.dismiss-updated(); }
+                        else if Update.banner == UpdateBanner.problem { Update.dismiss-problem(); }
+                        else { Update.dismiss(); }
+                    }
+                }
+            }
+        }
+    }
+    Rectangle { y: parent.height - 1px; height: 1px; background: Look.line; }
+}

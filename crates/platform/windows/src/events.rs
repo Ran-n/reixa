@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.905742
-+ Revised: 	2026/12/23 15:49:19.103450
++ Revised: 	2026/12/23 22:16:48.162691
 */
 
 //! Drags of other programs' windows, and the global shortcuts, told as they happen.
@@ -19,8 +19,8 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     DispatchMessageW, EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZESTART, GetCursorPos, GetMessageW, GetWindowRect,
-    KillTimer, MSG, PostThreadMessageW, SetTimer, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_HOTKEY, WM_QUIT,
-    WM_TIMER,
+    IsWindow, KillTimer, MSG, PostThreadMessageW, SetTimer, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_HOTKEY,
+    WM_QUIT, WM_TIMER,
 };
 
 use crate::Edges;
@@ -191,7 +191,9 @@ fn run_messages() {
 fn follow_drag() {
     let targets = TARGETS.with_borrow(|t| t.lock().unwrap_or_else(PoisonError::into_inner).clone());
     let moving = STARTED.with_borrow_mut(|s| {
-        s.as_mut().is_some_and(|s| {
+        // a program that ends with its window in the user's hand never says that the drag ended
+        // SAFETY: the query has no preconditions.
+        s.as_mut().filter(|s| unsafe { IsWindow(s.handle as HWND) } != 0).is_some_and(|s| {
             s.look();
             s.moved
         })

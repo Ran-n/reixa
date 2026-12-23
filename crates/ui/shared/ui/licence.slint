@@ -1,0 +1,70 @@
+import { Button, LineEdit, Spinner } from "std-widgets.slint";
+import { Look } from "theme.slint";
+import { Heading, Note } from "parts.slint";
+import { Link } from "about.slint";
+import { StainedGlass } from "stained.slint";
+
+export global Licence {
+    in property <bool> licensed: true;
+    in-out property <string> key;
+    in property <string> notice;
+    // the notice says that something is wrong
+    in property <bool> problem;
+    in property <bool> can-check;
+    in property <bool> busy;
+    in property <string> help;
+    in property <string> key-page;
+    // Settings
+    in property <string> standing;
+    in property <string> offline;
+    in property <bool> soon;
+    callback activate(string);
+    callback check();
+}
+
+// In place of everything else until there is a valid licence.
+export component KeyPage inherits Rectangle {
+    callback open-settings();
+    function send() { if !Licence.busy && Licence.key != "" { Licence.activate(Licence.key); } }
+    Rectangle {
+        width: min(460px, parent.width - 24px);
+        height: card.preferred-height;
+        border-radius: 12px;
+        border-width: 1px;
+        border-color: Look.line;
+        background: Look.back;
+        card := VerticalLayout {
+            padding: 28px;
+            spacing: 14px;
+            HorizontalLayout { alignment: center; StainedGlass { width: 72px; moving: false; } }
+            Heading { text: @tr("Enter your licence key"); font-size: 18px; horizontal-alignment: center; }
+            Text { text: Licence.notice; color: Licence.problem ? Look.danger : Look.ink; wrap: word-wrap; horizontal-alignment: center; }
+            box := LineEdit {
+                text <=> Licence.key;
+                enabled: !Licence.busy;
+                placeholder-text: "BRN-XXXX-XXXX-XXXX-XXXX";
+                font-size: 16px;
+                accessible-label: @tr("Licence key");
+                edited(t) => { Licence.key = t.character-count > 40 ? "" : t.to-uppercase(); }
+                accepted => { root.send(); }
+                init => { self.focus(); }
+                changed enabled => { if self.enabled { self.focus(); } }
+            }
+            Button { text: @tr("Activate"); primary: true; enabled: !Licence.busy && Licence.key != ""; clicked => { root.send(); } }
+            if Licence.can-check: Button { text: @tr("licence" => "Check now"); enabled: !Licence.busy; clicked => { Licence.check(); } }
+            if Licence.busy: HorizontalLayout { alignment: center; Spinner { indeterminate: true; width: 24px; height: 24px; } }
+            HorizontalLayout { alignment: center; spacing: 16px; Link { text: @tr("How to get a key"); url: Licence.key-page; } }
+            Note { text: Licence.help; horizontal-alignment: center; }
+            HorizontalLayout { alignment: center; Button { text: @tr("Settings"); clicked => { root.open-settings(); } } }
+        }
+    }
+}
+
+export component LicenceStanding inherits VerticalLayout {
+    spacing: 12px;
+    Heading { text: @tr("Licence"); }
+    Text { text: Licence.licensed ? Licence.standing : Licence.notice; color: Look.ink; wrap: word-wrap; }
+    if Licence.licensed: Text { text: Licence.offline; color: Licence.soon ? Look.danger : Look.soft; font-size: 13px; wrap: word-wrap; }
+    if Licence.licensed && Licence.notice != "": Text { text: Licence.notice; color: Look.danger; font-size: 13px; wrap: word-wrap; }
+    if Licence.licensed: HorizontalLayout { alignment: start; Button { text: @tr("licence" => "Check now"); enabled: !Licence.busy; clicked => { Licence.check(); } } }
+}

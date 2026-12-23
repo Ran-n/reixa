@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/23 18:04:20.425059
-#+ Revised: 	2026/12/23 18:04:20.425059
+#+ Revised: 	2026/12/23 22:16:50.502245
 # ------------------------------------------------------------------------------
 
 # cargo about's settings for the licences of the crates Reixa ships with.
@@ -24,6 +24,7 @@ accepted = [
     "MIT-0",
     "0BSD",
     "MPL-2.0",
+    "CDLA-Permissive-2.0",
     "LicenseRef-Slint-Royalty-free-2.0",
 ]
 private = { ignore = true }

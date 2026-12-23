@@ -1,0 +1,36 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/23 21:47:56.719566
+#+ Revised: 	2026/12/23 21:47:56.719566
+# ------------------------------------------------------------------------------
+
+[package]
+name = "reixa-update"
+description = "The in-app updater's rules: which build updates, the release check on two forges, minisign-format release signatures, verified downloads, self-replacement and the installed-app record"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+authors.workspace = true
+license-file.workspace = true
+
+[dependencies]
+reixa-desktop.workspace = true
+reixa-network.workspace = true
+semver.workspace = true
+ed25519-dalek.workspace = true
+blake3.workspace = true
+blake2.workspace = true
+base64.workspace = true
+getrandom.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+minisign-verify.workspace = true
+proptest.workspace = true
+reixa-test-forge.workspace = true
+
+[lints]
+workspace = true

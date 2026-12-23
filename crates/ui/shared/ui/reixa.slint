@@ -7,7 +7,10 @@ import { SettingsPage, SettingsView } from "settings.slint";
 import { MonitorChoice, MonitorMap } from "monitors.slint";
 import { About, LicenceView } from "about.slint";
 import { StainedGlass } from "stained.slint";
-export { About, LicenceView, MonitorChoice, Look, CellView, LineView, MonitorView, GridView, RuleView, SettingsView }
+import { KeyPage, Licence } from "licence.slint";
+import { Update, UpdateBanner } from "update.slint";
+import { UpdateBar } from "update-bar.slint";
+export { Licence, Update, UpdateBanner, About, LicenceView, MonitorChoice, Look, CellView, LineView, MonitorView, GridView, RuleView, SettingsView }
 
 export component ReixaWindow inherits Window {
     title: "Reixa";
@@ -87,87 +90,97 @@ export component ReixaWindow inherits Window {
     TouchArea { clicked => { Focus.away(); } }
     nowhere := FocusScope { width: 0; height: 0; }
 
-    HorizontalLayout {
-        if root.left-panel: Rectangle {
-            width: 200px;
-            VerticalLayout {
-                padding: 10px;
-                spacing: 2px;
-                VerticalLayout { padding: 4px; padding-left: 10px; Heading { text: @tr("Layouts"); } }
-                for name[i] in root.layouts: Row { text: name; chosen: i == root.active && !root.in-settings; clicked => { root.in-settings = false; root.open-layout(i); } }
-                Row { text: @tr("New layout"); shape: Shapes.plus; clicked => { root.in-settings = false; root.add-layout(); } }
-                Rectangle { height: 14px; }
-                if root.choices.length > 1 && !root.in-settings: MonitorMap { choices: root.choices; aspect: root.desk-aspect; show(m, on) => { root.show-monitor(m, on); } }
-                Rectangle { vertical-stretch: 1; }
-                Row { text: root.paused ? @tr("Resume") : @tr("Pause"); shape: root.paused ? Shapes.play : Shapes.pause; clicked => { root.toggle-pause(); } }
-                Row { text: @tr("Settings"); shape: Shapes.cog; chosen: root.in-settings; clicked => { root.in-settings = !root.in-settings; } }
-            }
-            Rectangle { x: parent.width - 1px; width: 1px; background: Look.line; }
+    // `y` keeps the window from taking its size from its content, which asks for the window's width
+    VerticalLayout {
+        y: 0;
+        if Update.banner != UpdateBanner.hidden: UpdateBar { }
+        if !Licence.licensed && !root.in-settings: KeyPage { open-settings => { root.in-settings = true; } }
+        if !Licence.licensed && root.in-settings: VerticalLayout {
+            HorizontalLayout { padding: 8px; alignment: start; Button { text: @tr("Back"); clicked => { root.in-settings = false; } } }
+            SettingsPage { wide: root.width >= 800px; view: root.settings; edit(v) => { root.edit-settings(v); } }
         }
-        VerticalLayout {
-            horizontal-stretch: 1;
-            HorizontalLayout {
-                padding: 8px;
-                spacing: 6px;
-                IconButton { shape: Shapes.left; label: root.left-panel ? @tr("Hide the left panel") : @tr("Show the left panel"); clicked => { root.fold(!root.left-panel, root.right-panel); } }
-                if !root.in-settings: NameBox { width: 190px; value: root.layouts[root.active]; accessible-label: @tr("Name of the layout"); saved(t) => { if t == "" { self.text = self.value; } else { root.rename-layout(t); } } }
-                if !root.in-settings && root.layouts.length > 1: Button { text: @tr("Remove"); clicked => { root.remove-layout(); } }
-                Rectangle { horizontal-stretch: 1; }
-                IconButton { shape: Shapes.undo; label: @tr("Undo"); enabled: root.can-undo; clicked => { root.undo(); } }
-                if !root.in-settings: IconButton { shape: Shapes.right; label: root.right-panel ? @tr("Hide the right panel") : @tr("Show the right panel"); clicked => { root.fold(root.left-panel, !root.right-panel); } }
+        if Licence.licensed: HorizontalLayout {
+            if root.left-panel: Rectangle {
+                width: 200px;
+                VerticalLayout {
+                    padding: 10px;
+                    spacing: 2px;
+                    VerticalLayout { padding: 4px; padding-left: 10px; Heading { text: @tr("Layouts"); } }
+                    for name[i] in root.layouts: Row { text: name; chosen: i == root.active && !root.in-settings; clicked => { root.in-settings = false; root.open-layout(i); } }
+                    Row { text: @tr("New layout"); shape: Shapes.plus; clicked => { root.in-settings = false; root.add-layout(); } }
+                    Rectangle { height: 14px; }
+                    if root.choices.length > 1 && !root.in-settings: MonitorMap { choices: root.choices; aspect: root.desk-aspect; show(m, on) => { root.show-monitor(m, on); } }
+                    Rectangle { vertical-stretch: 1; }
+                    Row { text: root.paused ? @tr("Resume") : @tr("Pause"); shape: root.paused ? Shapes.play : Shapes.pause; clicked => { root.toggle-pause(); } }
+                    Row { text: @tr("Settings"); shape: Shapes.cog; chosen: root.in-settings; clicked => { root.in-settings = !root.in-settings; } }
+                }
+                Rectangle { x: parent.width - 1px; width: 1px; background: Look.line; }
             }
-            if root.in-settings: SettingsPage { view: root.settings; edit(v) => { root.edit-settings(v); } }
-            if !root.in-settings: Rectangle {
-                vertical-stretch: 1;
-                Picture {
-                    x: 20px;
-                    width: parent.width - 40px;
-                    monitors: root.monitors;
-                    cells: root.cells;
-                    lines: root.lines;
-                    aspect: root.aspect;
-                    add-grid(m) => { root.add-grid(m); }
-                    choose(g, r, c, s) => { root.choose(g, r, c, s); }
-                    carry(h, x, y) => { root.carry(h, x, y); }
-                    choices: root.choice-labels;
-                    fill(g, r, c, i) => { root.choose(g, r, c, false); root.fill-cell(i > 0 ? root.choice-handles[i - 1] : ""); }
-                    split(g, r, c) => { root.split(g, r, c); }
-                    move-line(g, u, i, x, y) => { root.move-line(g, u, i, x, y); }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                HorizontalLayout {
+                    padding: 8px;
+                    spacing: 6px;
+                    IconButton { shape: Shapes.left; label: root.left-panel ? @tr("Hide the left panel") : @tr("Show the left panel"); clicked => { root.fold(!root.left-panel, root.right-panel); } }
+                    if !root.in-settings: NameBox { width: 190px; value: root.layouts[root.active]; accessible-label: @tr("Name of the layout"); saved(t) => { if t == "" { self.text = self.value; } else { root.rename-layout(t); } } }
+                    if !root.in-settings && root.layouts.length > 1: Button { text: @tr("Remove"); clicked => { root.remove-layout(); } }
+                    Rectangle { horizontal-stretch: 1; }
+                    IconButton { shape: Shapes.undo; label: @tr("Undo"); enabled: root.can-undo; clicked => { root.undo(); } }
+                    if !root.in-settings: IconButton { shape: Shapes.right; label: root.right-panel ? @tr("Hide the right panel") : @tr("Show the right panel"); clicked => { root.fold(root.left-panel, !root.right-panel); } }
+                }
+                if root.in-settings: SettingsPage { wide: root.width - (root.left-panel ? 200px : 0px) >= 800px; view: root.settings; edit(v) => { root.edit-settings(v); } }
+                if !root.in-settings: Rectangle {
+                    vertical-stretch: 1;
+                    Picture {
+                        x: 20px;
+                        width: parent.width - 40px;
+                        monitors: root.monitors;
+                        cells: root.cells;
+                        lines: root.lines;
+                        aspect: root.aspect;
+                        add-grid(m) => { root.add-grid(m); }
+                        choose(g, r, c, s) => { root.choose(g, r, c, s); }
+                        carry(h, x, y) => { root.carry(h, x, y); }
+                        choices: root.choice-labels;
+                        fill(g, r, c, i) => { root.choose(g, r, c, false); root.fill-cell(i > 0 ? root.choice-handles[i - 1] : ""); }
+                        split(g, r, c) => { root.split(g, r, c); }
+                        move-line(g, u, i, x, y) => { root.move-line(g, u, i, x, y); }
+                    }
+                }
+                if !root.in-settings: HorizontalLayout {
+                    padding: 14px;
+                    Note { text: root.message != "" ? root.message : root.paused ? @tr("Paused: windows move freely.") : root.settings.drag-key == 3 ? @tr("Click a cell to choose its window. Or, on your screen, drag a window over a grid: its cells light up, and the window takes the one you drop it on.") : @tr("Click a cell to choose its window. Or, on your screen, hold {} while you drag a window over a grid, and drop it on a cell.", root.settings.drag-key == 0 ? "Shift" : root.settings.drag-key == 1 ? "Ctrl" : "Alt"); }
                 }
             }
-            if !root.in-settings: HorizontalLayout {
-                padding: 14px;
-                Note { text: root.message != "" ? root.message : root.paused ? @tr("Paused: windows move freely.") : root.settings.drag-key == 3 ? @tr("Click a cell to choose its window. Or, on your screen, drag a window over a grid: its cells light up, and the window takes the one you drop it on.") : @tr("Click a cell to choose its window. Or, on your screen, hold {} while you drag a window over a grid, and drop it on a cell.", root.settings.drag-key == 0 ? "Shift" : root.settings.drag-key == 1 ? "Ctrl" : "Alt"); }
-            }
-        }
-        if root.right-panel && !root.in-settings: Rectangle {
-            width: 300px;
-            Rectangle { x: 0; width: 1px; background: Look.line; }
-            if root.grid.id == 0: VerticalLayout {
-                padding: 16px;
-                alignment: start;
-                spacing: 16px;
-                if root.cells.length == 0: HorizontalLayout { alignment: center; StainedGlass { width: 128px; moving: About.moving; } }
-                Note { text: @tr("Click a monitor to give it a grid. The others are left alone."); }
-            }
-            if root.grid.id != 0: Inspector {
-                grid: root.grid;
-                rules: root.rules;
-                choices: root.choice-labels;
-                monitors: root.monitor-labels;
-                more: root.more-options;
-                rename(t) => { root.rename-grid(t); }
-                resize(r, c) => { root.resize-grid(r, c); }
-                move-to(i) => { root.move-grid(i); }
-                fill(i) => { root.fill-cell(i > 0 ? root.choice-handles[i - 1] : ""); }
-                merge => { root.merge(); }
-                set-more(m) => { root.open-more(m); }
-                set-when-full(w) => { root.set-when-full(w); }
-                add-rule(a) => { root.add-rule(a); }
-                set-rule(i, r) => { root.set-rule(i, r); }
-                remove-rule(i) => { root.remove-rule(i); }
-                empty-grid => { root.empty-grid(); }
-                remove-grid => { root.remove-grid(); }
+            if root.right-panel && !root.in-settings: Rectangle {
+                width: 300px;
+                Rectangle { x: 0; width: 1px; background: Look.line; }
+                if root.grid.id == 0: VerticalLayout {
+                    padding: 16px;
+                    alignment: start;
+                    spacing: 16px;
+                    if root.cells.length == 0: HorizontalLayout { alignment: center; StainedGlass { width: 128px; moving: About.moving; } }
+                    Note { text: @tr("Click a monitor to give it a grid. The others are left alone."); }
+                }
+                if root.grid.id != 0: Inspector {
+                    grid: root.grid;
+                    rules: root.rules;
+                    choices: root.choice-labels;
+                    monitors: root.monitor-labels;
+                    more: root.more-options;
+                    rename(t) => { root.rename-grid(t); }
+                    resize(r, c) => { root.resize-grid(r, c); }
+                    move-to(i) => { root.move-grid(i); }
+                    fill(i) => { root.fill-cell(i > 0 ? root.choice-handles[i - 1] : ""); }
+                    merge => { root.merge(); }
+                    set-more(m) => { root.open-more(m); }
+                    set-when-full(w) => { root.set-when-full(w); }
+                    add-rule(a) => { root.add-rule(a); }
+                    set-rule(i, r) => { root.set-rule(i, r); }
+                    remove-rule(i) => { root.remove-rule(i); }
+                    empty-grid => { root.empty-grid(); }
+                    remove-grid => { root.remove-grid(); }
+                }
             }
         }
     }

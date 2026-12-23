@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/23 12:45:13.220503
-#+ Revised: 	2026/12/23 17:29:37.527734
+#+ Revised: 	2026/12/23 21:47:54.212193
 # ------------------------------------------------------------------------------
 
 # The workspace: one crate per part of the app, grouped by layer under crates/<layer>/<name>.
@@ -15,6 +15,7 @@ version = "0.1.0"
 edition = "2024"
 authors = ["Ran# <ran.hash@proton.me>"]
 license-file = "LICENSE"
+repository = "https://github.com/Ran-n/reixa"
 publish = false
 
 # The numbers are in clippy.toml. An exception is #[expect(clippy::<lint>, reason = "...")] beside the code.
@@ -29,22 +30,61 @@ allow_attributes = "deny"
 allow_attributes_without_reason = "deny"
 
 [workspace.dependencies]
+reixa-desktop = { path = "crates/platform/desktop" }
 reixa-layout = { path = "crates/model/layout" }
+reixa-logging = { path = "crates/platform/logging" }
+reixa-network = { path = "crates/platform/network" }
 reixa-placement = { path = "crates/model/placement" }
 reixa-storage = { path = "crates/platform/storage" }
+reixa-sign = { path = "crates/tools/sign" }
+reixa-test-forge = { path = "crates/tools/test-forge" }
 reixa-ui-shared = { path = "crates/ui/shared" }
+reixa-ui-texts = { path = "crates/ui/texts" }
+reixa-ui-update = { path = "crates/ui/update" }
+reixa-update = { path = "crates/model/update" }
 reixa-windows = { path = "crates/platform/windows" }
+# release signatures (model/update): BLAKE3 file hashes and key IDs, BLAKE2b-512, Ed25519, base64 for minisign's lines
+base64 = "0.23"
+blake2 = "0.11"
+blake3 = "1.8"
+# only the times in the licence client's answers, in tests
+chrono = { version = "0.4", default-features = false }
+# licence keys, checked with Clavren
+clavren-client = { git = "https://github.com/Ran-n/clavren", tag = "v0.7.0" }
+ed25519-dalek = "3.0.0"
+# random bytes for a new release key (reixa-sign keygen)
+getrandom = "0.4"
 image = { version = "0.25", default-features = false, features = ["png"] }
+# Slint without a screen, for tests; it belongs to exactly one Slint version
+i-slint-backend-testing = "=1.19.1"
+# the local time in the log and in "checked at"
+jiff = "1.1"
+log = { version = "0.4", features = ["std"] }
+# an independent minisign, which checks what reixa-sign writes
+minisign-verify = "0.3"
+proptest = "1"
+# the hidden prompt reixa-sign reads a pasted key at
+rpassword = "7.5"
+# deletes the replaced program once it has ended
+self-replace = "1.5"
+semver = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 slint = "1.18"
 slint-build = "1.18"
 sys-locale = "0.3"
 tempfile = "3"
+thiserror = "2"
+tracing = { version = "0.1", features = ["log"] }
+# asks GitHub and GitLab for the latest release and downloads updates
+ureq = "3"
 # Win32 calls; crates/platform/windows lists the features
 windows-sys = "0.61"
 # puts assets/logo.ico in the program file
 winresource = "0.1"
+# the installed-app record in the registry
+winreg = "0.55"
+zeroize = "1"
 
 [profile.dev.package."*"]
 debug = false

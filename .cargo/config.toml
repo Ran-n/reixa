@@ -1,0 +1,13 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/23 21:47:53.462586
+#+ Revised: 	2026/12/23 21:47:53.462586
+# ------------------------------------------------------------------------------
+
+# Cargo settings for this repository.
+
+# REIXA_REPO is the repository's root folder, for code and tests that read files kept there
+# (assets/, README.md, packaging/) wherever their crate sits under crates/. `relative = true` makes it
+# the folder holding .cargo/; env!("REIXA_REPO") reads it at compile time.
+[env]
+REIXA_REPO = { value = "", relative = true }

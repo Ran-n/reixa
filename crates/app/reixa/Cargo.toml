@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/23 12:55:20.095897
-#+ Revised: 	2026/12/23 17:29:38.194393
+#+ Revised: 	2026/12/23 22:32:04.282608
 # ------------------------------------------------------------------------------
 
 [package]
@@ -11,6 +11,7 @@ edition.workspace = true
 description = "Keeps your windows in grids"
 authors.workspace = true
 license-file.workspace = true
+repository.workspace = true
 publish.workspace = true
 autotests = false
 
@@ -22,16 +23,28 @@ path = "tests/it/main.rs"
 workspace = true
 
 [dependencies]
+clavren-client.workspace = true
+jiff.workspace = true
+log.workspace = true
+reixa-desktop.workspace = true
 reixa-layout.workspace = true
+reixa-logging.workspace = true
+reixa-network.workspace = true
 reixa-placement.workspace = true
 reixa-storage.workspace = true
 reixa-ui-shared.workspace = true
+reixa-ui-texts.workspace = true
+reixa-ui-update.workspace = true
+reixa-update.workspace = true
 reixa-windows.workspace = true
+semver.workspace = true
 slint.workspace = true
 sys-locale.workspace = true
 
 [dev-dependencies]
+chrono.workspace = true
 image.workspace = true
+tempfile.workspace = true
 slint = { workspace = true, features = ["renderer-software"] }
 
 [build-dependencies]

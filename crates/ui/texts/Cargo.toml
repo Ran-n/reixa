@@ -1,0 +1,21 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/23 21:48:16.746860
+#+ Revised: 	2026/12/23 21:48:16.746860
+# ------------------------------------------------------------------------------
+
+[package]
+name = "reixa-ui-texts"
+version.workspace = true
+edition.workspace = true
+description = "reixa: every text the Rust side shows, in English and Galician"
+authors.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+reixa-network.workspace = true
+reixa-update.workspace = true

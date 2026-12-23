@@ -36,7 +36,17 @@ follow [Semantic Versioning](https://semver.org/).
 - Added the living logo to a layout that has no grid yet. It stays still when animations are off in Windows.
 - Changed the list of monitors into a small map: each stands where it does on the desk, and a click uses it or leaves it
   alone.
+- Added an updater: Reixa looks for a new version once a day, checks its signature and installs it when asked.
+- Added the licence key: Reixa asks for one on its first start, confirms it once a day and works for 30 days without
+  internet. Without a valid licence it holds no windows; Settings and updates still work.
+- Added a log file, `reixa.log`, beside the layouts.
 
 ### Changed
 
+- Moved the layouts to `%APPDATA%\Breren\reixa`; the ones in the old folder are brought over at the first start.
 - Changed the license to PBL v2.1.
+
+### Fixed
+
+- Fixed a failed save showing the system's own words instead of a sentence in the chosen language, and filling the log.
+- Fixed the lit cells staying on the screen when a program ended while its window was being dragged.

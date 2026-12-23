@@ -176,7 +176,7 @@ msgid "Settings"
 msgstr "Axustes"
 
 msgid "Shift and click another cell to merge them."
-msgstr "Maiús e clic noutra cela para unilas."
+msgstr "Shift e clic noutra cela para unilas."
 
 msgid "Show the left panel"
 msgstr "Amosar o panel esquerdo"
@@ -234,3 +234,58 @@ msgstr "Escríbeme"
 
 msgid "Your windows, where you left them"
 msgstr "As túas xanelas, onde as deixaches"
+
+msgid "Updates"
+msgstr "Actualizacións"
+
+msgid "Check for updates automatically"
+msgstr "Buscar actualizacións automaticamente"
+
+msgid "Checking…"
+msgstr "Buscando…"
+
+msgid "Check now"
+msgstr "Buscar agora"
+
+msgid "Update and restart"
+msgstr "Actualizar e reiniciar"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Stop skipping {}"
+msgstr "Deixar de saltar a {}"
+
+msgid "Restart now"
+msgstr "Reiniciar agora"
+
+msgid "Skip this version"
+msgstr "Saltar esta versión"
+
+msgid "Remove the old copy"
+msgstr "Quitar a copia antiga"
+
+msgid "Hide"
+msgstr "Agochar"
+
+msgid "Enter your licence key"
+msgstr "Escribe a túa clave de licenza"
+
+msgid "Licence key"
+msgstr "Clave de licenza"
+
+msgid "Activate"
+msgstr "Activar"
+
+msgctxt "licence"
+msgid "Check now"
+msgstr "Comprobar agora"
+
+msgid "How to get a key"
+msgstr "Como conseguir unha clave"
+
+msgid "Licence"
+msgstr "Licenza"
+
+msgid "Back"
+msgstr "Volver"

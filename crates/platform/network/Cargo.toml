@@ -1,0 +1,22 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/23 21:48:12.469219
+#+ Revised: 	2026/12/23 21:48:12.469219
+# ------------------------------------------------------------------------------
+
+[package]
+name = "reixa-network"
+description = "A small direct HTTPS client: named failures, size caps, streaming, extra headers, a one-shot JSON POST"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+authors.workspace = true
+license-file.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+tracing.workspace = true
+ureq.workspace = true
+
+[lints]
+workspace = true

@@ -1,11 +1,11 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:14.127604
-+ Revised: 	2026/12/23 15:49:19.423331
++ Revised: 	2026/12/23 22:16:48.417565
 */
 
 #![cfg(windows)]
-use reixa_windows::instance::{Instance, Show};
+use reixa_windows::instance::{Instance, Request, Show, ask_to_quit};
 use reixa_windows::{autostart, monitors, windows};
 
 #[test]
@@ -32,9 +32,12 @@ fn a_status_symbol_is_not_part_of_the_title() {
 #[test]
 fn only_one_copy_runs_and_a_second_start_calls_it() {
     let name = format!("reixa-test-{}", std::process::id());
+    assert!(!ask_to_quit(&name), "nothing runs yet");
     let first = Instance::claim(&name, Show::Window).expect("the first copy");
     assert!(Instance::claim(&name, Show::Window).is_none());
-    assert!(first.wait_for_request());
+    assert_eq!(first.wait_for_request(), Some(Request::Show));
+    assert!(ask_to_quit(&name));
+    assert_eq!(first.wait_for_request(), Some(Request::Quit));
     drop(first);
     assert!(Instance::claim(&name, Show::Nothing).is_some());
 }

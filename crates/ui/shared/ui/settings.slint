@@ -1,7 +1,9 @@
-import { CheckBox, ComboBox, ScrollView } from "std-widgets.slint";
+import { Button, CheckBox, ComboBox, ScrollView } from "std-widgets.slint";
 import { Look } from "theme.slint";
 import { Heading, NameBox, Note } from "parts.slint";
 import { AboutPanel, LicencePage } from "about.slint";
+import { Update } from "update.slint";
+import { LicenceStanding } from "licence.slint";
 
 export struct SettingsView {
     theme: int, language: int, drag-key: int, start-with-windows: bool,
@@ -19,6 +21,21 @@ component KeyRow inherits HorizontalLayout {
         value: root.keys;
         accessible-label: root.label;
         saved(t) => { root.changed(t); }
+    }
+}
+
+component Updates inherits VerticalLayout {
+    spacing: 12px;
+    Heading { text: @tr("Updates"); }
+    if Update.status-line != "": Note { text: Update.status-line; }
+    if !Update.source-build: CheckBox { text: @tr("Check for updates automatically"); checked: Update.automatic; toggled => { Update.set-automatic(self.checked); } }
+    if !Update.source-build: HorizontalLayout {
+        alignment: start;
+        spacing: 8px;
+        Button { text: Update.checking ? @tr("Checking…") : @tr("Check now"); enabled: !Update.checking && !Update.downloading; clicked => { Update.check-now(); } }
+        if Update.available && !Update.downloading: Button { text: @tr("Update and restart"); primary: true; clicked => { Update.install(); } }
+        if Update.cancellable: Button { text: @tr("Cancel"); clicked => { Update.cancel(); } }
+        if Update.skipped != "": Button { text: @tr("Stop skipping {}", Update.skipped); clicked => { Update.stop-skipping(); } }
     }
 }
 
@@ -51,6 +68,8 @@ component SettingsForm inherits VerticalLayout {
     KeyRow { label: @tr("Next layout"); keys: root.view.next-layout; changed(t) => { root.next = root.view; root.next.next-layout = t; root.edit(root.next); } }
     KeyRow { label: @tr("Move the active window to the next cell"); keys: root.view.next-cell; changed(t) => { root.next = root.view; root.next.next-cell = t; root.edit(root.next); } }
     Note { text: root.view.problem != "" ? @tr("Not available, or used by another program: {}", root.view.problem) : @tr("Write it like Ctrl+Alt+P and press Enter. Leave it empty to turn it off."); }
+    Updates { }
+    LicenceStanding { }
 }
 
 // The settings with About beside them, or under them where there is no room.
@@ -58,7 +77,8 @@ export component SettingsPage inherits HorizontalLayout {
     in property <SettingsView> view;
     callback edit(SettingsView);
     property <bool> licence-open;
-    property <bool> wide: self.width >= 800px;
+    // room for About beside the settings; the window knows its width, a page in a layout can't ask for its own
+    in property <bool> wide;
     scroll := ScrollView {
         horizontal-stretch: 1;
         content-width: self.visible-width;
