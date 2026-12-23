@@ -1,0 +1,89 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/23 12:45:13.769509
++ Revised: 	2026/12/23 12:45:13.769509
+*/
+
+use std::collections::BTreeMap;
+
+use reixa_layout::{Cell, Columns, Grid, Place, Rect, WhenFull};
+
+use crate::Handle;
+
+/// Who put a window in its cell.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SeatedBy {
+    Rule,
+    Hand,
+}
+
+/// A window's cell.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Seat {
+    pub grid: u32,
+    pub cell: Cell,
+    pub by: SeatedBy,
+    pub app: String,
+    pub title: String,
+    pub(crate) last: Rect,
+    pub(crate) tries: u8,
+}
+
+/// Every seated window.
+#[derive(Debug, Default)]
+pub(crate) struct Seats(pub BTreeMap<Handle, Seat>);
+
+impl Seats {
+    pub fn at(&self, grid: u32, cell: Cell) -> Option<Handle> {
+        self.0.iter().find(|(_, s)| s.grid == grid && s.cell == cell).map(|(h, _)| *h)
+    }
+
+    pub fn is_free(&self, grid: u32, cell: Cell) -> bool {
+        self.at(grid, cell).is_none()
+    }
+
+    pub fn columns(&self, grid: &Grid) -> Columns {
+        let extra = self.0.values().any(|s| s.grid == grid.id && s.cell.col >= grid.cols.len());
+        if extra { Columns::WithExtra } else { Columns::Normal }
+    }
+
+    /// The cell a new window gets: its old one, else a free one nobody is expected back in, else any free
+    /// one, else what the grid does when it is full.
+    pub fn pick(&self, grid: &Grid, app: &str, title: &str) -> Option<Cell> {
+        if let Some(cell) = self.old_cell(grid, app, title) {
+            return Some(cell);
+        }
+        let free: Vec<Cell> = grid.cells().into_iter().filter(|c| self.is_free(grid.id, *c)).collect();
+        let unclaimed = free.iter().find(|c| !grid.places.iter().any(|p| p.cell == **c));
+        unclaimed.or(free.first()).copied().or_else(|| self.overflow(grid))
+    }
+
+    fn overflow(&self, grid: &Grid) -> Option<Cell> {
+        match grid.when_full {
+            WhenFull::AddColumn => grid.extra_cells().into_iter().find(|c| self.is_free(grid.id, *c)),
+            WhenFull::LeaveAlone => None,
+            WhenFull::Stack => grid.cells().last().copied(),
+        }
+    }
+
+    /// The free cell this window was last seen in.
+    pub fn old_cell(&self, grid: &Grid, app: &str, title: &str) -> Option<Cell> {
+        let place = grid.places.iter().find(|p| !title.is_empty() && p.app == app && p.title == title)?;
+        (grid.cells().contains(&place.cell) && self.is_free(grid.id, place.cell)).then_some(place.cell)
+    }
+
+    /// Whether a cell still exists after the grid was changed.
+    pub fn exists(grid: &Grid, cell: Cell) -> bool {
+        grid.cells().contains(&cell) || (grid.when_full == WhenFull::AddColumn && grid.extra_cells().contains(&cell))
+    }
+}
+
+impl Seat {
+    /// Notes in the grid who sits here. An untitled window can't be recognised later, so it isn't noted.
+    pub(crate) fn note_in(&self, grid: &mut Grid) {
+        let same = |p: &Place| p.cell == self.cell && p.app == self.app && p.title == self.title;
+        if !self.title.is_empty() && !grid.places.iter().any(same) {
+            grid.remember(Place { cell: self.cell, app: self.app.clone(), title: self.title.clone() });
+        }
+    }
+}

@@ -1,0 +1,44 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/23 12:45:13.220503
+#+ Revised: 	2026/12/23 12:45:13.220503
+# ------------------------------------------------------------------------------
+
+# The workspace: one crate per part of the app, grouped by layer under crates/<layer>/<name>.
+[workspace]
+members = ["crates/*/*"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+authors = ["Ran# <ran.hash@proton.me>"]
+license-file = "LICENSE"
+publish = false
+
+# The numbers are in clippy.toml. An exception is #[expect(clippy::<lint>, reason = "...")] beside the code.
+[workspace.lints.clippy]
+too_many_lines = "warn"
+too_many_arguments = "warn"
+excessive_nesting = "warn"
+fn_params_excessive_bools = "warn"
+struct_excessive_bools = "warn"
+mod_module_files = "warn"
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+
+[workspace.dependencies]
+reixa-layout = { path = "crates/model/layout" }
+reixa-placement = { path = "crates/model/placement" }
+reixa-windows = { path = "crates/platform/windows" }
+serde = { version = "1", features = ["derive"] }
+# Win32 calls; crates/platform/windows lists the features
+windows-sys = "0.61"
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

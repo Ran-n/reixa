@@ -1,0 +1,204 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/23 12:45:13.802838
++ Revised: 	2026/12/23 12:45:13.802838
+*/
+
+use reixa_layout::{Cell, Grid, Layout, Point, Rect, Rule, WhenFull, WindowInfo};
+use reixa_placement::{Dropped, Engine, Handle, Monitor, Open, SeatedBy, State};
+
+/// A desktop that does what the engine asks.
+struct Desk {
+    engine: Engine,
+    layout: Layout,
+    monitors: Vec<Monitor>,
+    open: Vec<Open>,
+}
+
+const fn at(row: usize, col: usize) -> Cell {
+    Cell { row, col }
+}
+
+impl Desk {
+    fn new(rules: &[&str]) -> Self {
+        let mut grid = Grid::new(1, "Terminals", "left", (2, 2));
+        grid.rules = rules.iter().map(|a| Rule { app: (*a).into(), ..Rule::default() }).collect();
+        let layout = Layout { grids: vec![grid], ..Layout::default() };
+        let monitors = vec![Monitor { name: "left".into(), area: Rect::new(0, 0, 1000, 1000) }];
+        Self { engine: Engine::default(), layout, monitors, open: vec![] }
+    }
+    fn open(&mut self, handle: Handle, app: &str, title: &str) {
+        let info = WindowInfo { app: app.into(), title: title.into(), running: vec![] };
+        let frame = Rect::new(2000 + handle as i32, 10, 2300, 300);
+        self.open.push(Open { handle, info, frame, state: State::Normal });
+    }
+    fn close(&mut self, handle: Handle) {
+        self.open.retain(|w| w.handle != handle);
+        self.step();
+    }
+    fn step(&mut self) -> usize {
+        let moves = self.engine.step(&mut self.layout, &self.monitors, &self.open);
+        for m in &moves {
+            self.window(m.handle).frame = m.to;
+        }
+        moves.len()
+    }
+    fn window(&mut self, h: Handle) -> &mut Open {
+        self.open.iter_mut().find(|w| w.handle == h).expect("open")
+    }
+    fn drop_at(&mut self, h: Handle, (x, y): (i32, i32), how: Dropped) {
+        let w = self.window(h).clone();
+        self.engine.dropped(&mut self.layout, &self.monitors, (&w, Point { x, y }, how));
+        self.step();
+    }
+    fn cell(&self, h: Handle) -> Option<Cell> {
+        self.engine.seats().get(&h).map(|s| s.cell)
+    }
+}
+
+#[test]
+fn without_rules_nothing_joins_until_it_is_dropped_to_pin() {
+    let mut d = Desk::new(&[]);
+    d.open(1, "chrome.exe", "Mail");
+    assert_eq!(d.step(), 0);
+    d.drop_at(1, (700, 200), Dropped::Plain);
+    assert_eq!(d.cell(1), None);
+    d.drop_at(1, (700, 200), Dropped::ToPin);
+    assert_eq!((d.cell(1), d.window(1).frame), (Some(at(0, 1)), Rect::new(500, 0, 1000, 500)));
+}
+
+#[test]
+fn a_moved_window_returns_but_not_while_busy() {
+    let mut d = Desk::new(&["term"]);
+    d.open(1, "term.exe", "web");
+    d.step();
+    d.window(1).frame = Rect::new(5, 5, 400, 400);
+    d.window(1).state = State::Busy;
+    assert_eq!(d.step(), 0);
+    d.window(1).state = State::Normal;
+    assert_eq!(d.step(), 1);
+    assert_eq!(d.window(1).frame, Rect::new(0, 0, 500, 500));
+    assert_eq!(d.step(), 0);
+}
+
+#[test]
+fn dropping_on_a_taken_cell_swaps_and_the_places_follow() {
+    let mut d = Desk::new(&["term"]);
+    d.open(1, "term.exe", "web");
+    d.open(2, "term.exe", "api");
+    d.step();
+    d.drop_at(1, (700, 200), Dropped::Plain);
+    assert_eq!((d.cell(1), d.cell(2)), (Some(at(0, 1)), Some(at(0, 0))));
+    d.close(1);
+    d.close(2);
+    d.open(3, "term.exe", "web");
+    d.step();
+    assert_eq!(d.cell(3), Some(at(0, 1)));
+}
+
+#[test]
+fn a_window_named_late_goes_back_to_its_old_cell() {
+    let mut d = Desk::new(&["term"]);
+    for (h, t) in [(1, "web"), (2, "api")] {
+        d.open(h, "term.exe", t);
+    }
+    d.step();
+    d.close(2);
+    d.open(3, "term.exe", "");
+    d.step();
+    assert_eq!(d.cell(3), Some(at(1, 0)), "an expected window's cell is kept while others are free");
+    d.window(3).info.title = "api".into();
+    d.step();
+    assert_eq!(d.cell(3), Some(at(0, 1)));
+}
+
+#[test]
+fn a_hand_pinned_window_comes_back_by_title_and_stays_when_renamed() {
+    let mut d = Desk::new(&[]);
+    d.open(1, "chrome.exe", "Mail");
+    d.drop_at(1, (200, 700), Dropped::ToPin);
+    d.close(1);
+    d.open(2, "chrome.exe", "News");
+    d.open(3, "chrome.exe", "Mail");
+    d.step();
+    assert_eq!((d.cell(2), d.cell(3)), (None, Some(at(1, 0))));
+    d.window(3).info.title = "Maps".into();
+    d.step();
+    assert_eq!(d.cell(3), Some(at(1, 0)));
+    assert_eq!(d.engine.seats()[&3].by, SeatedBy::Hand);
+}
+
+#[test]
+fn pinning_on_a_taken_cell_moves_the_other_to_a_free_one() {
+    let mut d = Desk::new(&["term"]);
+    d.open(1, "term.exe", "web");
+    d.step();
+    d.open(2, "chrome.exe", "Mail");
+    d.drop_at(2, (100, 100), Dropped::ToPin);
+    assert_eq!((d.cell(2), d.cell(1)), (Some(at(0, 0)), Some(at(0, 1))));
+}
+
+#[test]
+fn a_full_grid_does_what_it_was_told() {
+    for (when, cell, width) in [
+        (WhenFull::AddColumn, Some(at(0, 2)), 333),
+        (WhenFull::LeaveAlone, None, 500),
+        (WhenFull::Stack, Some(at(1, 1)), 500),
+    ] {
+        let mut d = Desk::new(&["term"]);
+        d.layout.grids[0].when_full = when;
+        for h in 1..=5 {
+            d.open(h, "term.exe", &format!("w{h}"));
+        }
+        d.step();
+        assert_eq!((d.cell(5), d.window(1).frame.width()), (cell, width), "{when:?}");
+        d.close(5);
+        assert_eq!(d.window(1).frame.width(), 500, "the extra column goes when it is empty");
+    }
+}
+
+#[test]
+fn a_released_window_stays_out_while_it_is_open() {
+    let mut d = Desk::new(&["term"]);
+    d.open(1, "term.exe", "web");
+    d.step();
+    d.engine.release(&mut d.layout, 1);
+    d.step();
+    assert_eq!((d.cell(1), d.layout.grids[0].places.len()), (None, 0));
+}
+
+#[test]
+fn a_missing_monitor_leaves_its_windows_alone() {
+    let mut d = Desk::new(&["term"]);
+    d.open(1, "term.exe", "web");
+    d.step();
+    let monitors = std::mem::take(&mut d.monitors);
+    d.window(1).frame = Rect::new(9, 9, 99, 99);
+    assert_eq!((d.step(), d.cell(1)), (0, Some(at(0, 0))));
+    d.monitors = monitors;
+    assert_eq!(d.step(), 1);
+}
+
+#[test]
+fn a_changed_grid_finds_its_windows_new_cells() {
+    let mut d = Desk::new(&["term"]);
+    for h in 1..=4 {
+        d.open(h, "term.exe", &format!("w{h}"));
+    }
+    d.step();
+    d.close(1);
+    d.layout.grids[0].merge(at(0, 0), at(0, 1));
+    d.step();
+    assert_eq!((d.cell(2), d.window(2).frame), (Some(at(0, 0)), Rect::new(0, 0, 1000, 500)));
+    d.layout.grids.clear();
+    d.step();
+    assert!(d.engine.seats().is_empty());
+}
+
+#[test]
+fn a_window_that_refuses_its_size_is_not_pushed_for_ever() {
+    let mut d = Desk::new(&["term"]);
+    d.open(1, "term.exe", "web");
+    let asked = (0..20).filter(|_| !d.engine.step(&mut d.layout, &d.monitors, &d.open).is_empty()).count();
+    assert_eq!(asked, 6);
+}

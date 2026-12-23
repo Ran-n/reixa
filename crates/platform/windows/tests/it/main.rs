@@ -1,0 +1,50 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/23 12:45:14.127604
++ Revised: 	2026/12/23 12:45:14.127604
+*/
+
+#![cfg(windows)]
+use reixa_windows::instance::{Instance, Show};
+use reixa_windows::{autostart, monitors, windows};
+
+#[test]
+fn one_monitor_is_primary_and_each_area_is_inside_its_bounds() {
+    let all = monitors::connected();
+    assert_eq!(all.iter().filter(|m| m.primary).count(), 1);
+    assert!(all.iter().all(|m| m.area.0 >= m.bounds.0 && m.area.3 <= m.bounds.3 && m.name.starts_with(r"\\.\")));
+}
+
+#[test]
+fn listing_windows_leaves_out_this_program() {
+    let own = std::env::current_exe().unwrap().file_name().unwrap().to_string_lossy().to_lowercase();
+    assert!(windows::open().iter().all(|w| w.app != own && w.handle != 0));
+}
+
+#[test]
+fn a_status_symbol_is_not_part_of_the_title() {
+    assert_eq!(windows::without_symbol("◐ sw 1"), "sw 1");
+    assert_eq!(windows::without_symbol("✳ web "), "web");
+    assert_eq!(windows::without_symbol("(3) Inbox"), "(3) Inbox");
+    assert_eq!(windows::without_symbol("◐"), "");
+}
+
+#[test]
+fn only_one_copy_runs_and_a_second_start_calls_it() {
+    let name = format!("reixa-test-{}", std::process::id());
+    let first = Instance::claim(&name, Show::Window).expect("the first copy");
+    assert!(Instance::claim(&name, Show::Window).is_none());
+    assert!(first.wait_for_request());
+    drop(first);
+    assert!(Instance::claim(&name, Show::Nothing).is_some());
+}
+
+#[test]
+fn starting_with_windows_can_be_set_and_removed() {
+    let name = format!("reixa-test-{}", std::process::id());
+    autostart::set(&name, Some("\"C:\\x.exe\" --minimized")).unwrap();
+    assert_eq!(autostart::command(&name).as_deref(), Some("\"C:\\x.exe\" --minimized"));
+    autostart::set(&name, None).unwrap();
+    assert_eq!(autostart::command(&name), None);
+    autostart::set(&name, None).unwrap();
+}

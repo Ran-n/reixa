@@ -1,0 +1,245 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/23 12:45:13.703120
++ Revised: 	2026/12/23 12:45:13.703120
+*/
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use reixa_layout::{Cell, Grid, Layout, Point, Rect};
+
+use crate::seats::Seats;
+use crate::{Dropped, Handle, Monitor, Move, Open, Seat, SeatedBy, State};
+
+/// Edges this close to the cell's count as in place.
+const TOLERANCE: i32 = 2;
+/// A window that refuses its size this many times is left alone until it changes.
+const MAX_TRIES: u8 = 5;
+
+/// Keeps every window in its cell.
+#[derive(Debug, Default)]
+pub struct Engine {
+    seats: Seats,
+    /// Taken out by the user: rules don't collect them again while they are open.
+    released: BTreeSet<Handle>,
+}
+
+impl Engine {
+    /// Forgets who sits where, for a change of layout.
+    pub fn clear(&mut self) {
+        *self = Self::default();
+    }
+
+    #[must_use]
+    pub fn seats(&self) -> &BTreeMap<Handle, Seat> {
+        &self.seats.0
+    }
+
+    /// Brings the seats up to date with what is open and says what has to move.
+    pub fn step(&mut self, layout: &mut Layout, monitors: &[Monitor], open: &[Open]) -> Vec<Move> {
+        self.seats.0.retain(|h, _| open.iter().any(|w| w.handle == *h));
+        self.released.retain(|h| open.iter().any(|w| w.handle == *h));
+        self.follow_grid_changes(layout);
+        self.follow_titles(layout, open);
+        self.seat_new(layout, monitors, open);
+        self.moves(layout, monitors, open)
+    }
+
+    /// The user let go of a window at `at`. Two seated windows swap; a new one takes the cell.
+    pub fn dropped(&mut self, layout: &mut Layout, monitors: &[Monitor], (w, at, how): (&Open, Point, Dropped)) {
+        let Some((grid, cell)) = self.cell_at(layout, monitors, at) else { return };
+        if self.seats.0.contains_key(&w.handle) {
+            self.move_to(layout, w.handle, (grid, cell));
+        } else if how == Dropped::ToPin {
+            self.pin(layout, w, (grid, cell));
+        }
+    }
+
+    /// Moves a seated window to a cell; whoever sits there takes its old one.
+    pub fn move_to(&mut self, layout: &mut Layout, handle: Handle, (grid, cell): (u32, Cell)) {
+        let other = self.seats.at(grid, cell).filter(|o| *o != handle);
+        let Some(seat) = self.seats.0.get_mut(&handle) else { return };
+        let old = (seat.grid, seat.cell);
+        (seat.grid, seat.cell, seat.tries) = (grid, cell, 0);
+        if let Some(g) = layout.grid_mut(old.0) {
+            g.forget(old.1);
+        }
+        if let Some(other) = other.and_then(|o| self.seats.0.get_mut(&o)) {
+            (other.grid, other.cell, other.tries) = (old.0, old.1, 0);
+        }
+        for h in [Some(handle), other].into_iter().flatten() {
+            self.note(layout, h);
+        }
+    }
+
+    /// Takes a window out of its grid and forgets its place.
+    pub fn release(&mut self, layout: &mut Layout, handle: Handle) {
+        let Some(seat) = self.seats.0.remove(&handle) else { return };
+        self.released.insert(handle);
+        if let Some(g) = layout.grid_mut(seat.grid) {
+            g.forget(seat.cell);
+        }
+    }
+
+    /// The grid and cell under a point.
+    #[must_use]
+    pub fn cell_at(&self, layout: &Layout, monitors: &[Monitor], at: Point) -> Option<(u32, Cell)> {
+        layout.grids.iter().find_map(|g| {
+            let area = area_of(g, monitors)?;
+            let columns = self.seats.columns(g);
+            let mut cells = g.cells();
+            if columns == reixa_layout::Columns::WithExtra {
+                cells.extend(g.extra_cells());
+            }
+            cells.into_iter().find(|c| g.rect(*c, area, columns).contains(at)).map(|c| (g.id, c))
+        })
+    }
+
+    /// The user's choice wins over the window already there, which moves to a free cell, or stays underneath
+    /// when there is none.
+    fn pin(&mut self, layout: &mut Layout, w: &Open, (id, cell): (u32, Cell)) {
+        let there = self.seats.at(id, cell);
+        self.released.remove(&w.handle);
+        self.seat(layout, w, (id, cell, SeatedBy::Hand));
+        let Some(there) = there else { return };
+        let Some(grid) = layout.grid(id) else { return };
+        let next = self.seats.pick(grid, "", "");
+        if let (Some(next), Some(seat)) = (next, self.seats.0.get_mut(&there)) {
+            (seat.cell, seat.tries) = (next, 0);
+            self.note(layout, there);
+        }
+    }
+
+    fn follow_grid_changes(&mut self, layout: &Layout) {
+        let handles: Vec<Handle> = self.seats.0.keys().copied().collect();
+        for h in handles {
+            let Some(next) = self.seats.0.get(&h).map(|s| self.cell_after_change(layout, s)) else { continue };
+            match (next, self.seats.0.get_mut(&h)) {
+                (Some(cell), Some(seat)) if cell != seat.cell => (seat.cell, seat.tries) = (cell, 0),
+                (Some(_), _) => {}
+                (None, _) => drop(self.seats.0.remove(&h)),
+            }
+        }
+    }
+
+    /// The seat's own cell while it exists, else the merged cell that took it in, else a free one.
+    fn cell_after_change(&self, layout: &Layout, seat: &Seat) -> Option<Cell> {
+        let grid = layout.grid(seat.grid)?;
+        if Seats::exists(grid, seat.cell) {
+            return Some(seat.cell);
+        }
+        let merged = grid.owner(seat.cell);
+        if Seats::exists(grid, merged) && self.seats.is_free(grid.id, merged) {
+            return Some(merged);
+        }
+        self.seats.pick(grid, &seat.app, &seat.title)
+    }
+
+    /// A renamed window keeps its cell. One that a rule seated before it had its name goes back to its old
+    /// cell once the name shows.
+    fn follow_titles(&mut self, layout: &mut Layout, open: &[Open]) {
+        for w in open.iter().filter(|w| !w.info.title.is_empty()) {
+            let Some(seat) = self.seats.0.get(&w.handle).filter(|s| s.title != w.info.title) else { continue };
+            let grid = layout.grid(seat.grid).filter(|_| seat.by == SeatedBy::Rule);
+            let old = grid.and_then(|g| self.seats.old_cell(g, &w.info.app, &w.info.title));
+            let cell = old.unwrap_or(seat.cell);
+            let Some(seat) = self.seats.0.get_mut(&w.handle) else { continue };
+            seat.title.clone_from(&w.info.title);
+            (seat.cell, seat.tries) = (cell, 0);
+            self.note(layout, w.handle);
+        }
+    }
+
+    fn seat_new(&mut self, layout: &mut Layout, monitors: &[Monitor], open: &[Open]) {
+        let ids: Vec<u32> = layout.grids.iter().map(|g| g.id).collect();
+        for id in ids {
+            for (w, by) in self.joining(layout, monitors, (id, open)) {
+                self.seat_in_free_cell(layout, w, (id, by));
+            }
+        }
+    }
+
+    fn seat_in_free_cell(&mut self, layout: &mut Layout, w: &Open, (id, by): (u32, SeatedBy)) {
+        let cell = layout.grid(id).and_then(|g| self.seats.pick(g, &w.info.app, &w.info.title));
+        if let Some(cell) = cell {
+            self.seat(layout, w, (id, cell, by));
+        }
+    }
+
+    /// The windows joining a grid: returning ones first, then in the order they are on the screen.
+    fn joining<'a>(
+        &self,
+        layout: &Layout,
+        monitors: &[Monitor],
+        (id, open): (u32, &'a [Open]),
+    ) -> Vec<(&'a Open, SeatedBy)> {
+        let Some(grid) = layout.grid(id) else { return Vec::new() };
+        let Some(area) = area_of(grid, monitors) else { return Vec::new() };
+        let mut new: Vec<_> = open.iter().filter_map(|w| Some((w, self.joins(grid, w)?))).collect();
+        new.sort_by_key(|(w, _)| {
+            let returning = self.seats.old_cell(grid, &w.info.app, &w.info.title).is_some();
+            (!returning, row_of(grid, area, w.frame), w.frame.left, w.handle)
+        });
+        new
+    }
+
+    /// Why a window joins a grid by itself: a rule, or the user put it there before.
+    fn joins(&self, grid: &Grid, w: &Open) -> Option<SeatedBy> {
+        if self.seats.0.contains_key(&w.handle) || self.released.contains(&w.handle) {
+            return None;
+        }
+        if grid.rules.iter().any(|r| r.matches(&w.info)) {
+            return Some(SeatedBy::Rule);
+        }
+        self.seats.old_cell(grid, &w.info.app, &w.info.title).map(|_| SeatedBy::Hand)
+    }
+
+    fn seat(&mut self, layout: &mut Layout, w: &Open, (grid, cell, by): (u32, Cell, SeatedBy)) {
+        let (app, title) = (w.info.app.clone(), w.info.title.clone());
+        self.seats.0.insert(w.handle, Seat { grid, cell, by, app, title, last: Rect::default(), tries: 0 });
+        self.note(layout, w.handle);
+    }
+
+    fn note(&self, layout: &mut Layout, handle: Handle) {
+        let Some(seat) = self.seats.0.get(&handle) else { return };
+        let Some(grid) = layout.grid_mut(seat.grid) else { return };
+        seat.note_in(grid);
+    }
+
+    fn moves(&mut self, layout: &Layout, monitors: &[Monitor], open: &[Open]) -> Vec<Move> {
+        let mut moves = Vec::new();
+        for w in open.iter().filter(|w| w.state == State::Normal) {
+            let Some(grid) = self.seats.0.get(&w.handle).and_then(|s| layout.grid(s.grid)) else { continue };
+            let Some(area) = area_of(grid, monitors) else { continue };
+            let columns = self.seats.columns(grid);
+            let Some(seat) = self.seats.0.get_mut(&w.handle) else { continue };
+            let to = grid.rect(seat.cell, area, columns);
+            if seat.should_move(w.frame, to) {
+                moves.push(Move { handle: w.handle, to });
+            }
+        }
+        moves
+    }
+}
+
+impl Seat {
+    fn should_move(&mut self, frame: Rect, to: Rect) -> bool {
+        if frame.is_close_to(&to, TOLERANCE) {
+            self.tries = 0;
+            return false;
+        }
+        self.tries = if frame == self.last { self.tries.saturating_add(1) } else { 0 };
+        self.last = frame;
+        self.tries <= MAX_TRIES
+    }
+}
+
+fn area_of(grid: &Grid, monitors: &[Monitor]) -> Option<Rect> {
+    monitors.iter().find(|m| m.name == grid.monitor).map(|m| m.area)
+}
+
+/// The row a window is nearest to, so a first fill keeps the order windows already had.
+fn row_of(grid: &Grid, area: Rect, frame: Rect) -> i32 {
+    let middle = frame.top + frame.height() / 2 - area.top;
+    (middle * grid.rows.len() as i32).div_euclid(area.height().max(1))
+}

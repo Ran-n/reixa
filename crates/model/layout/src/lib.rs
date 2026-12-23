@@ -1,0 +1,45 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/23 12:45:13.543117
++ Revised: 	2026/12/23 12:45:13.543117
+*/
+
+//! What the user sets up: layouts, the grids in them, their cells and their rules.
+
+mod geometry;
+mod grid;
+mod rule;
+
+pub use geometry::{Point, Rect};
+pub use grid::{Cell, Columns, Grid, Place, Span, WhenFull};
+pub use rule::{Rule, WindowInfo};
+
+use serde::{Deserialize, Serialize};
+
+/// A named set of grids. Only monitors that a grid names are ever touched.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Layout {
+    pub name: String,
+    #[serde(default)]
+    pub grids: Vec<Grid>,
+    /// Monitors left out of the picture in the editor.
+    #[serde(default)]
+    pub hidden_monitors: Vec<String>,
+}
+
+impl Layout {
+    /// An id no grid in this layout uses.
+    #[must_use]
+    pub fn next_grid_id(&self) -> u32 {
+        self.grids.iter().map(|g| g.id).max().map_or(1, |id| id + 1)
+    }
+
+    #[must_use]
+    pub fn grid(&self, id: u32) -> Option<&Grid> {
+        self.grids.iter().find(|g| g.id == id)
+    }
+
+    pub fn grid_mut(&mut self, id: u32) -> Option<&mut Grid> {
+        self.grids.iter_mut().find(|g| g.id == id)
+    }
+}
