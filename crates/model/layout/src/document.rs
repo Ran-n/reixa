@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:55:22.600153
-+ Revised: 	2026/12/23 15:49:18.844438
++ Revised: 	2026/12/23 17:29:40.469684
 */
 
 use serde::{Deserialize, Serialize};
@@ -93,11 +93,13 @@ pub enum DragKey {
 pub struct Panels {
     pub left: bool,
     pub right: bool,
+    /// The rarely needed options of a grid.
+    pub more: bool,
 }
 
 impl Default for Panels {
     fn default() -> Self {
-        Self { left: true, right: true }
+        Self { left: true, right: true, more: false }
     }
 }
 

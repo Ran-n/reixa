@@ -1,85 +1,157 @@
 import { Button, ComboBox, LineEdit, ScrollView, SpinBox } from "std-widgets.slint";
 import { Look } from "theme.slint";
-import { Heading, IconButton, Note, Shapes } from "parts.slint";
+import { Heading, IconButton, NameBox, Note, Row, Shapes } from "parts.slint";
 
 export struct RuleView { app: string, title: string, running: string }
-export struct GridView { id: int, name: string, rows: int, cols: int, when-full: int, has-cell: bool, choice: int, can-merge: bool, app: string }
+export struct GridView {
+    id: int, name: string, monitor: int, rows: int, cols: int, when-full: int,
+    has-cell: bool, choice: int, can-merge: bool, app: string,
+}
 
-// The settings of the chosen grid.
-export component Inspector inherits ScrollView {
+component Divider inherits Rectangle {
+    height: 1px;
+    background: Look.line;
+}
+
+// The settings of the chosen grid: the grid, then the chosen cell, then what is rarely needed, folded away.
+export component Inspector inherits VerticalLayout {
     in property <GridView> grid;
     in property <[RuleView]> rules;
     in property <[string]> choices;
-    // the number in the list; 0 empties the cell
-    callback fill(int);
+    in property <[string]> monitors;
+    in property <bool> more;
     callback rename(string);
     callback resize(int, int);
+    callback move-to(int);
+    // the number in the list; 0 empties the cell
+    callback fill(int);
+    callback merge();
+    callback set-more(bool);
     callback set-when-full(int);
     callback add-rule(string);
     callback set-rule(int, RuleView);
     callback remove-rule(int);
-    callback merge();
+    callback empty-grid();
     callback remove-grid();
-    // A box the user has touched stops following its binding, so changes from elsewhere are put in by hand.
-    changed grid => {
-        name.text = root.grid.name;
-        rows.value = root.grid.rows;
-        cols.value = root.grid.cols;
-        full.current-index = root.grid.when-full;
-        window.current-index = root.grid.choice;
-    }
-    VerticalLayout {
-        alignment: start;
-        padding: 16px;
-        spacing: 12px;
-        name := LineEdit { text: root.grid.name; accessible-label: @tr("Name of the grid"); accepted(t) => { root.rename(t); } }
-        HorizontalLayout {
-            Text { text: @tr("Rows"); color: Look.ink; vertical-alignment: center; }
-            rows := SpinBox { width: 110px; minimum: 1; maximum: 12; value: root.grid.rows; edited(v) => { root.resize(v, root.grid.cols); } }
-        }
-        HorizontalLayout {
-            Text { text: @tr("Columns"); color: Look.ink; vertical-alignment: center; }
-            cols := SpinBox { width: 110px; minimum: 1; maximum: 12; value: root.grid.cols; edited(v) => { root.resize(root.grid.rows, v); } }
-        }
-        Heading { text: @tr("Window in this cell"); }
-        window := ComboBox {
-            enabled: root.grid.has-cell;
-            model: root.choices;
-            current-index: root.grid.choice;
-            selected => { root.fill(self.current-index); }
-        }
-        if !root.grid.has-cell: Note { text: @tr("Click a cell in the picture to choose its window."); }
-        if root.grid.has-cell && !root.grid.can-merge: Note { text: @tr("Hold Shift and click another cell to choose several, or drag the lines to resize."); }
-        Button { text: @tr("Merge the chosen cells"); enabled: root.grid.can-merge; clicked => { root.merge(); } }
-        Heading { text: @tr("When the grid is full"); }
-        full := ComboBox {
-            model: [@tr("Add a column"), @tr("Leave the window alone"), @tr("Stack it on the last cell")];
-            current-index: root.grid.when-full;
-            selected => { root.set-when-full(self.current-index); }
-        }
-        Heading { text: @tr("Windows that join by themselves"); }
-        Note { text: root.rules.length == 0 ? @tr("None. Any window you drop here stays.") : @tr("A window has to match every box you fill in. Any other window can still be dropped here."); }
-        for r[i] in root.rules: Rectangle {
-            property <RuleView> now: r;
-            changed now => { app.text = r.app; running.text = r.running; title.text = r.title; }
-            border-width: 1px;
-            border-color: Look.line;
-            border-radius: 6px;
+
+    scroll := ScrollView {
+        vertical-stretch: 1;
+        viewport-width: self.visible-width;
+        VerticalLayout {
+            width: scroll.visible-width;
+            alignment: start;
+            padding: 16px;
+            spacing: 14px;
+            NameBox { value: root.grid.name; accessible-label: @tr("Name of the grid"); saved(t) => { root.rename(t); } }
             HorizontalLayout {
-                padding: 8px;
-                spacing: 4px;
+                spacing: 8px;
                 VerticalLayout {
-                    spacing: 6px;
-                    app := LineEdit { text: r.app; placeholder-text: @tr("Program, such as alacritty"); edited(t) => { root.set-rule(i, { app: t, title: title.text, running: running.text }); } }
-                    running := LineEdit { text: r.running; placeholder-text: @tr("Running inside, such as claude"); edited(t) => { root.set-rule(i, { app: app.text, title: title.text, running: t }); } }
-                    title := LineEdit { text: r.title; placeholder-text: @tr("Words in the title"); edited(t) => { root.set-rule(i, { app: app.text, title: t, running: running.text }); } }
+                    spacing: 4px;
+                    Note { text: @tr("Rows"); }
+                    rows := SpinBox {
+                        property <int> now: root.grid.rows;
+                        changed now => { self.value = self.now; }
+                        horizontal-stretch: 1;
+                        min-width: 90px;
+                        preferred-width: 90px;
+                        minimum: 1;
+                        maximum: 12;
+                        value: root.grid.rows;
+                        accessible-label: @tr("Rows");
+                        edited(v) => { root.resize(v, root.grid.cols); }
+                    }
                 }
-                IconButton { shape: Shapes.cross; label: @tr("Remove this rule"); clicked => { root.remove-rule(i); } }
+                VerticalLayout {
+                    spacing: 4px;
+                    Note { text: @tr("Columns"); }
+                    cols := SpinBox {
+                        property <int> now: root.grid.cols;
+                        changed now => { self.value = self.now; }
+                        horizontal-stretch: 1;
+                        min-width: 90px;
+                        preferred-width: 90px;
+                        minimum: 1;
+                        maximum: 12;
+                        value: root.grid.cols;
+                        accessible-label: @tr("Columns");
+                        edited(v) => { root.resize(root.grid.rows, v); }
+                    }
+                }
+            }
+            VerticalLayout {
+                spacing: 4px;
+                Note { text: @tr("On monitor"); }
+                ComboBox {
+                    property <int> now: root.grid.monitor;
+                    changed now => { self.current-index = self.now; }
+                    model: root.monitors;
+                    current-index: root.grid.monitor;
+                    accessible-label: @tr("On monitor");
+                    selected => { root.move-to(self.current-index); }
+                }
+            }
+            Divider { }
+            if !root.grid.has-cell: Note { text: @tr("Click a cell to choose its window."); }
+            if root.grid.has-cell && !root.grid.can-merge: VerticalLayout {
+                spacing: 4px;
+                Note { text: @tr("Window in the chosen cell"); }
+                ComboBox {
+                    property <int> now: root.grid.choice;
+                    changed now => { self.current-index = self.now; }
+                    model: root.choices;
+                    current-index: root.grid.choice;
+                    accessible-label: @tr("Window in the chosen cell");
+                    selected => { root.fill(self.current-index); }
+                }
+                Note { text: @tr("Shift and click another cell to merge them."); }
+            }
+            if root.grid.can-merge: Button { text: @tr("Merge the chosen cells"); primary: true; clicked => { root.merge(); } }
+            Divider { }
+            Row { text: @tr("More options"); shape: root.more ? Shapes.up : Shapes.down; clicked => { root.set-more(!root.more); } }
+            if root.more: VerticalLayout {
+                spacing: 12px;
+                VerticalLayout {
+                    spacing: 4px;
+                    Note { text: @tr("When the grid is full"); }
+                    ComboBox {
+                        property <int> now: root.grid.when-full;
+                        changed now => { self.current-index = self.now; }
+                        model: [@tr("Add a column"), @tr("Leave the window alone"), @tr("Stack it on the last cell")];
+                        current-index: root.grid.when-full;
+                        accessible-label: @tr("When the grid is full");
+                        selected => { root.set-when-full(self.current-index); }
+                    }
+                }
+                Heading { text: @tr("Windows that join by themselves"); }
+                if root.rules.length == 0: Note { text: @tr("None"); }
+                for r[i] in root.rules: Rectangle {
+                    property <RuleView> now: r;
+                    changed now => { app.text = r.app; running.text = r.running; title.text = r.title; }
+                    border-width: 1px;
+                    border-color: Look.line;
+                    border-radius: 6px;
+                    HorizontalLayout {
+                        padding: 8px;
+                        spacing: 4px;
+                        VerticalLayout {
+                            spacing: 6px;
+                            app := LineEdit { text: r.app; placeholder-text: @tr("Program, such as alacritty"); edited(t) => { root.set-rule(i, { app: t, title: title.text, running: running.text }); } }
+                            running := LineEdit { text: r.running; placeholder-text: @tr("Running inside, such as claude"); edited(t) => { root.set-rule(i, { app: app.text, title: title.text, running: t }); } }
+                            title := LineEdit { text: r.title; placeholder-text: @tr("Words in the title"); edited(t) => { root.set-rule(i, { app: app.text, title: t, running: running.text }); } }
+                        }
+                        IconButton { shape: Shapes.cross; label: @tr("Remove this rule"); clicked => { root.remove-rule(i); } }
+                    }
+                }
+                if root.grid.app != "": Button { text: @tr("Always bring {} here", root.grid.app); clicked => { root.add-rule(root.grid.app); } }
+                Button { text: @tr("Add a rule"); clicked => { root.add-rule(""); } }
             }
         }
-        if root.grid.app != "": Button { text: @tr("Always bring {} here", root.grid.app); clicked => { root.add-rule(root.grid.app); } }
-        Button { text: @tr("Add a rule"); clicked => { root.add-rule(""); } }
-        Rectangle { height: 8px; }
-        Button { text: @tr("Remove this grid"); clicked => { root.remove-grid(); } }
+    }
+    Divider { }
+    HorizontalLayout {
+        padding: 12px;
+        spacing: 8px;
+        Button { text: @tr("Empty grid"); horizontal-stretch: 1; clicked => { root.empty-grid(); } }
+        Button { text: @tr("Remove grid"); horizontal-stretch: 1; clicked => { root.remove-grid(); } }
     }
 }

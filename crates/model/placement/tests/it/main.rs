@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.802838
-+ Revised: 	2026/12/23 15:49:19.040206
++ Revised: 	2026/12/23 17:29:44.333425
 */
 
 use reixa_layout::{Cell, Grid, Layout, Point, Rect, Rule, WhenFull, WindowInfo};
@@ -87,7 +87,7 @@ fn dropping_on_a_taken_cell_swaps_and_the_places_follow() {
     d.open(1, "term.exe", "web");
     d.open(2, "term.exe", "api");
     d.step();
-    d.drop_at(1, (700, 200), Dropped::Plain);
+    d.drop_at(1, (700, 200), Dropped::ToPin);
     assert_eq!((d.cell(1), d.cell(2)), (Some(at(0, 1)), Some(at(0, 0))));
     d.close(1);
     d.close(2);
@@ -113,19 +113,43 @@ fn a_window_named_late_goes_back_to_its_old_cell() {
 }
 
 #[test]
-fn a_hand_pinned_window_comes_back_by_title_and_stays_when_renamed() {
+fn a_window_with_a_known_title_does_not_join_by_itself() {
+    let mut d = Desk::new(&[]);
+    d.open(1, "chrome.exe", "New tab");
+    d.drop_at(1, (200, 700), Dropped::ToPin);
+    d.open(2, "chrome.exe", "New tab");
+    d.close(1);
+    d.open(3, "chrome.exe", "New tab");
+    d.step();
+    assert_eq!((d.cell(2), d.cell(3)), (None, None));
+}
+
+#[test]
+fn the_same_window_is_held_again_after_a_restart() {
     let mut d = Desk::new(&[]);
     d.open(1, "chrome.exe", "Mail");
     d.drop_at(1, (200, 700), Dropped::ToPin);
-    d.close(1);
-    d.open(2, "chrome.exe", "News");
-    d.open(3, "chrome.exe", "Mail");
+    d.engine = Engine::default();
+    d.window(1).info.title = "Maps".into();
     d.step();
-    assert_eq!((d.cell(2), d.cell(3)), (None, Some(at(1, 0))));
-    d.window(3).info.title = "Maps".into();
+    assert_eq!((d.cell(1), d.engine.seats()[&1].by), (Some(at(1, 0)), SeatedBy::Hand));
+}
+
+#[test]
+fn a_plain_drag_takes_a_window_out_but_a_slip_in_its_cell_does_not() {
+    let mut d = Desk::new(&["term"]);
+    d.open(1, "term.exe", "web");
+    d.open(2, "term.exe", "api");
     d.step();
-    assert_eq!(d.cell(3), Some(at(1, 0)));
-    assert_eq!(d.engine.seats()[&3].by, SeatedBy::Hand);
+    d.window(1).frame = Rect::new(30, 30, 530, 530);
+    d.drop_at(1, (100, 40), Dropped::Plain);
+    assert_eq!((d.cell(1), d.window(1).frame), (Some(at(0, 0)), Rect::new(0, 0, 500, 500)));
+    let free = Rect::new(600, 100, 1100, 600);
+    d.window(1).frame = free;
+    d.drop_at(1, (700, 110), Dropped::Plain);
+    assert_eq!((d.cell(1), d.cell(2), d.window(1).frame), (None, Some(at(0, 1)), free));
+    d.step();
+    assert_eq!(d.cell(1), None, "a rule doesn't fetch it back");
 }
 
 #[test]
@@ -227,4 +251,15 @@ fn emptying_a_grid_lets_its_windows_go_where_they_are() {
     assert_eq!(d.step(), 0);
     assert_eq!((d.cell(1), d.cell(2), d.window(1).frame), (None, None, frame));
     assert!(d.layout.grids[0].places.is_empty());
+}
+
+#[test]
+fn windows_follow_their_grid_to_another_monitor() {
+    let mut d = Desk::new(&[]);
+    d.monitors.push(Monitor { name: "tall".into(), area: Rect::new(1000, -500, 1600, 1500) });
+    d.open(1, "chrome.exe", "Mail");
+    d.drop_at(1, (700, 700), Dropped::ToPin);
+    d.layout.move_grid(1, "tall");
+    d.step();
+    assert_eq!((d.cell(1), d.window(1).frame), (Some(at(1, 1)), Rect::new(1300, 500, 1600, 1500)));
 }

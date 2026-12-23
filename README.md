@@ -1,12 +1,12 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:52.674162
-+ Revised: 	2026/12/23 12:45:52.674162
++ Revised: 	2026/12/23 17:29:37.843221
 -->
 
 <div align="center">
 
-<img src="assets/logo.svg" width="144" alt="Reixa's logo: a square divided into four panes">
+<img src="assets/logo-animated.svg" width="144" alt="Reixa's logo: a stained glass window with a sun crossing its uneven panes">
 
 # Reixa
 

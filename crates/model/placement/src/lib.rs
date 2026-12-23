@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.736547
-+ Revised: 	2026/12/23 12:45:13.736547
++ Revised: 	2026/12/23 17:29:42.984841
 */
 
 //! Decides which window sits in which cell and what has to move. It never talks to the system: it is given
@@ -52,7 +52,7 @@ pub struct Move {
 /// How the user let go of a window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Dropped {
-    /// Just moved it: only a window that already has a cell is affected.
+    /// Just moved it: it joins nothing, and leaves its grid when it is dropped outside its cell.
     Plain,
     /// Asked for it to join the cell under the pointer.
     ToPin,

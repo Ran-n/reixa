@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/23 12:55:20.095897
-#+ Revised: 	2026/12/23 12:55:20.095897
+#+ Revised: 	2026/12/23 17:29:38.194393
 # ------------------------------------------------------------------------------
 
 [package]
@@ -33,3 +33,6 @@ sys-locale.workspace = true
 [dev-dependencies]
 image.workspace = true
 slint = { workspace = true, features = ["renderer-software"] }
+
+[build-dependencies]
+winresource.workspace = true

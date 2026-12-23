@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:55:22.402719
-+ Revised: 	2026/12/23 15:49:18.787675
++ Revised: 	2026/12/23 17:29:39.927246
 */
 
 //! Draws the window without showing it. The pictures go to `target/pictures` to be looked at.
@@ -99,6 +99,30 @@ fn click_a_cell(paper: &MinimalSoftwareWindow, window: &ReixaWindow) -> Vec<Rgb8
     open
 }
 
+/// Typing in the layout's name and clicking elsewhere saves it, once.
+fn leave_the_name_box(paper: &MinimalSoftwareWindow, window: &ReixaWindow) {
+    let names = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let n = Rc::clone(&names);
+    window.on_rename_layout(move |name| n.borrow_mut().push(name.to_string()));
+    let click = |x, y| {
+        let (position, button) = (slint::LogicalPosition::new(x, y), PointerEventButton::Left);
+        paper.dispatch_event(WindowEvent::PointerPressed { position, button });
+        paper.dispatch_event(WindowEvent::PointerReleased { position, button });
+    };
+    let press = |text: &str| {
+        paper.dispatch_event(WindowEvent::KeyPressed { text: text.into() });
+        paper.dispatch_event(WindowEvent::KeyReleased { text: text.into() });
+        slint::platform::update_timers_and_animations();
+    };
+    click(420.0, 25.0);
+    press("x");
+    click(420.0, 500.0);
+    slint::platform::update_timers_and_animations();
+    assert_eq!(*names.borrow(), ["Workx"], "a click on nothing");
+    press("y");
+    assert_eq!(names.borrow().len(), 1, "the box let go of the keyboard");
+}
+
 /// Slint takes one platform per process, so every state is drawn in one test.
 #[test]
 fn every_state_draws_differently() {
@@ -119,11 +143,15 @@ fn every_state_draws_differently() {
     slint::select_bundled_translation("gl").unwrap();
     seen.push(picture(&paper, "dark-gl"));
     seen.push(click_a_cell(&paper, &window));
+    leave_the_name_box(&paper, &window);
+    s.document.settings.panels.more = true;
+    view::draw(&window, &s, Chosen { to: None, ..chosen });
+    seen.push(picture(&paper, "more-gl"));
     window.set_in_settings(true);
     seen.push(picture(&paper, "settings-gl"));
     window.set_in_settings(false);
     slint::select_bundled_translation("").unwrap();
-    s.document.settings.panels = Panels { left: false, right: false };
+    s.document.settings.panels = Panels { left: false, right: false, more: false };
     s.document.layouts[0].hidden_monitors = vec!["B".into(), "C".into(), "D".into()];
     s.document.settings.theme = Theme::Light;
     view::draw(&window, &s, Chosen::default());

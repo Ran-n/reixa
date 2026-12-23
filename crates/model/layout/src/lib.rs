@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.543117
-+ Revised: 	2026/12/23 15:49:18.926023
++ Revised: 	2026/12/23 17:29:41.324139
 */
 
 //! What the user sets up: layouts, the grids in them, their cells and their rules.
@@ -39,6 +39,19 @@ impl Layout {
     #[must_use]
     pub fn grid(&self, id: u32) -> Option<&Grid> {
         self.grids.iter().find(|g| g.id == id)
+    }
+
+    /// Moves a grid to another monitor, with everything in it. A grid already there takes its old monitor.
+    pub fn move_grid(&mut self, id: u32, monitor: &str) {
+        let Some(old) = self.grid(id).map(|g| g.monitor.clone()) else { return };
+        for g in &mut self.grids {
+            if g.id == id {
+                monitor.clone_into(&mut g.monitor);
+            } else if g.monitor == monitor {
+                g.monitor.clone_from(&old);
+            }
+        }
+        self.hidden_monitors.retain(|m| m != monitor);
     }
 
     pub fn grid_mut(&mut self, id: u32) -> Option<&mut Grid> {

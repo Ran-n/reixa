@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.703120
-+ Revised: 	2026/12/23 15:49:18.969509
++ Revised: 	2026/12/23 17:29:42.444456
 */
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -45,11 +45,15 @@ impl Engine {
         self.moves(layout, monitors, open)
     }
 
-    /// The user let go of a window at `at`. Two seated windows swap; a new one takes the cell.
+    /// The user let go of a window at `at`. Only one dropped to be pinned gets the cell there. A seated window
+    /// that is just dragged out of its cell leaves the grid.
     pub fn dropped(&mut self, layout: &mut Layout, monitors: &[Monitor], (w, at, how): (&Open, Point, Dropped)) {
-        let Some(target) = self.cell_at(layout, monitors, at) else { return };
-        if how == Dropped::ToPin || self.seats.0.contains_key(&w.handle) {
-            self.put(layout, w, target);
+        let target = self.cell_at(layout, monitors, at);
+        let own = self.seats.0.get(&w.handle).map(|s| (s.grid, s.cell));
+        match target {
+            Some(target) if how == Dropped::ToPin => self.put(layout, w, target),
+            _ if target != own => self.release(layout, w.handle),
+            _ => {}
         }
     }
 
@@ -184,7 +188,12 @@ impl Engine {
     }
 
     fn seat_in_free_cell(&mut self, layout: &mut Layout, w: &Open, (id, by): (u32, SeatedBy)) {
-        let cell = layout.grid(id).and_then(|g| self.seats.pick(g, &w.info.app, &w.info.title));
+        let Some(grid) = layout.grid(id) else { return };
+        let own = self.seats.own_cell(grid, w.handle, &w.info.app);
+        let cell = match by {
+            SeatedBy::Hand => own,
+            SeatedBy::Rule => own.or_else(|| self.seats.pick(grid, &w.info.app, &w.info.title)),
+        };
         if let Some(cell) = cell {
             self.seat(layout, w, (id, cell, by));
         }
@@ -207,7 +216,7 @@ impl Engine {
         new
     }
 
-    /// Why a window joins a grid by itself: a rule, or the user put it there before.
+    /// Why a window joins a grid by itself: a rule, or it was in it when Reixa stopped.
     fn joins(&self, grid: &Grid, w: &Open) -> Option<SeatedBy> {
         if self.seats.0.contains_key(&w.handle) || self.released.contains(&w.handle) {
             return None;
@@ -215,7 +224,7 @@ impl Engine {
         if grid.rules.iter().any(|r| r.matches(&w.info)) {
             return Some(SeatedBy::Rule);
         }
-        self.seats.old_cell(grid, &w.info.app, &w.info.title).map(|_| SeatedBy::Hand)
+        self.seats.own_cell(grid, w.handle, &w.info.app).map(|_| SeatedBy::Hand)
     }
 
     fn seat(&mut self, layout: &mut Layout, w: &Open, (grid, cell, by): (u32, Cell, SeatedBy)) {
@@ -227,7 +236,7 @@ impl Engine {
     fn note(&self, layout: &mut Layout, handle: Handle) {
         let Some(seat) = self.seats.0.get(&handle) else { return };
         let Some(grid) = layout.grid_mut(seat.grid) else { return };
-        seat.note_in(grid);
+        seat.note_in(grid, handle);
     }
 
     fn moves(&mut self, layout: &Layout, monitors: &[Monitor], open: &[Open]) -> Vec<Move> {

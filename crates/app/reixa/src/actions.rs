@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:55:20.425370
-+ Revised: 	2026/12/23 15:49:18.455759
++ Revised: 	2026/12/23 17:29:38.590892
 */
 
 //! What each button, box and drag in the window does.
@@ -72,7 +72,13 @@ pub fn connect(window: &ReixaWindow, desk: &Rc<Desk>) {
     window.on_edit_settings(move |v| d.keeper.change(Undo::Not, move |doc, _| apply_settings(doc, &v)));
     let d = Rc::clone(desk);
     window.on_fold(move |left, right| {
-        d.keeper.change(Undo::Not, move |doc, _| doc.settings.panels = Panels { left, right });
+        d.keeper.change(Undo::Not, move |doc, _| {
+            doc.settings.panels = Panels { left, right, ..doc.settings.panels };
+        });
+    });
+    let d = Rc::clone(desk);
+    window.on_open_more(move |more| {
+        d.keeper.change(Undo::Not, move |doc, _| doc.settings.panels.more = more);
     });
 }
 
@@ -188,6 +194,12 @@ fn connect_grid(window: &ReixaWindow, desk: &Rc<Desk>) {
     let d = Rc::clone(desk);
     window.on_resize_grid(move |rows, cols| {
         d.on_grid(Undo::Undoable, move |g| g.resize(rows as usize, cols as usize));
+    });
+    let d = Rc::clone(desk);
+    window.on_move_grid(move |i| {
+        let monitor = d.now.borrow().monitors.get(i as usize).map(|m| m.name.clone());
+        let (id, Some(monitor)) = (d.chosen.borrow().grid, monitor) else { return };
+        d.on_layout(Undo::Undoable, move |l| l.move_grid(id, &monitor));
     });
     let d = Rc::clone(desk);
     window.on_set_when_full(move |i| {

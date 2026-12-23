@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/23 12:45:13.220503
-#+ Revised: 	2026/12/23 12:55:17.435893
+#+ Revised: 	2026/12/23 17:29:37.527734
 # ------------------------------------------------------------------------------
 
 # The workspace: one crate per part of the app, grouped by layer under crates/<layer>/<name>.
@@ -43,6 +43,8 @@ sys-locale = "0.3"
 tempfile = "3"
 # Win32 calls; crates/platform/windows lists the features
 windows-sys = "0.61"
+# puts assets/logo.ico in the program file
+winresource = "0.1"
 
 [profile.dev.package."*"]
 debug = false

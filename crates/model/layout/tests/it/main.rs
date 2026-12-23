@@ -1,10 +1,10 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.634638
-+ Revised: 	2026/12/23 12:45:13.634638
++ Revised: 	2026/12/23 17:29:41.999004
 */
 
-use reixa_layout::{Cell, Columns, Grid, Place, Point, Rect, Rule, WindowInfo};
+use reixa_layout::{Cell, Columns, Grid, Layout, Place, Point, Rect, Rule, WindowInfo};
 
 const LEFT: Rect = Rect::new(-2560, 0, 0, 1400);
 const fn at(row: usize, col: usize) -> Cell {
@@ -60,7 +60,7 @@ fn resizing_keeps_the_other_side_and_drops_what_no_longer_fits() {
     let mut g = grid();
     g.move_row_line(0, 0.5);
     g.merge(at(0, 2), at(0, 3));
-    g.remember(Place { cell: at(0, 3), app: "a".into(), title: "t".into() });
+    g.remember(Place { cell: at(0, 3), app: "a".into(), title: "t".into(), window: 1 });
     let rows = g.rows.clone();
     g.resize(3, 3);
     assert_eq!((g.rows == rows, g.merged.len(), g.places.len()), (true, 0, 0));
@@ -87,15 +87,29 @@ fn rules_match_every_part_they_fill_in() {
 #[test]
 fn a_window_has_one_place_and_a_cell_one_window() {
     let mut g = grid();
-    let place = |cell, title: &str| Place { cell, app: "a".into(), title: title.into() };
-    g.remember(place(at(0, 0), "web"));
-    g.remember(place(at(0, 1), "web"));
-    g.remember(place(at(0, 1), "api"));
-    assert_eq!(g.places, vec![place(at(0, 1), "api")]);
+    let place = |cell, window| Place { cell, app: "a".into(), title: "New tab".into(), window };
+    g.remember(place(at(0, 0), 1));
+    g.remember(place(at(0, 1), 1));
+    g.remember(place(at(1, 1), 3));
+    g.remember(place(at(0, 1), 2));
+    assert_eq!(g.places, vec![place(at(1, 1), 3), place(at(0, 1), 2)]);
 }
 
 #[test]
 fn the_right_and_bottom_edges_belong_to_the_next_cell() {
     let r = Rect::new(0, 0, 10, 10);
     assert!(r.contains(Point { x: 0, y: 9 }) && !r.contains(Point { x: 10, y: 0 }));
+}
+
+#[test]
+fn a_grid_moves_to_another_monitor_and_swaps_with_the_one_there() {
+    let grids = vec![grid(), Grid::new(2, "Reading", "tall", (2, 1))];
+    let mut l = Layout { grids, hidden_monitors: vec!["main".into()], ..Layout::default() };
+    let monitors = |l: &Layout| l.grids.iter().map(|g| g.monitor.clone()).collect::<Vec<_>>();
+    l.move_grid(1, "main");
+    assert_eq!((monitors(&l), l.hidden_monitors.len()), (vec!["main".into(), "tall".into()], 0));
+    l.move_grid(1, "tall");
+    assert_eq!(monitors(&l), ["tall", "main"]);
+    l.move_grid(1, "tall");
+    assert_eq!(monitors(&l), ["tall", "main"], "already there");
 }

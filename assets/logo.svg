@@ -1,7 +1,17 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
-+ Created: 	2026/12/23 12:55:19.392546
-+ Revised: 	2026/12/23 12:55:19.392546
++ Created: 	2026/12/23 17:08:31.857033
++ Revised: 	2026/12/23 17:08:31.857033
 -->
 
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#3247d6"/><path fill="#fff" d="M6 6h9v9H6zM17 6h9v5h-9zM17 13h9v13h-9zM6 17h9v9H6z"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="256" height="256">
+<defs><clipPath id="edge"><rect width="512" height="512" rx="102"/></clipPath></defs>
+<g clip-path="url(#edge)">
+<rect x="0" y="0" width="512" height="512" rx="0" fill="#1b1326" />
+<defs><clipPath id="pane0"><rect x="0" y="0" width="176" height="300"/></clipPath></defs><g clip-path="url(#pane0)"><rect x="0" y="0" width="176" height="300" fill="#ff5a4d"/><circle cx="256" cy="250" r="182" fill="#ffe58a"/></g>
+<defs><clipPath id="pane1"><rect x="194" y="0" width="318" height="176"/></clipPath></defs><g clip-path="url(#pane1)"><rect x="194" y="0" width="318" height="176" fill="#ff9a35"/><circle cx="256" cy="250" r="182" fill="#fff0b0"/></g>
+<defs><clipPath id="pane2"><rect x="194" y="194" width="196" height="318"/></clipPath></defs><g clip-path="url(#pane2)"><rect x="194" y="194" width="196" height="318" fill="#145a91"/><circle cx="256" cy="250" r="182" fill="#ffc94a"/></g>
+<defs><clipPath id="pane3"><rect x="408" y="194" width="104" height="318"/></clipPath></defs><g clip-path="url(#pane3)"><rect x="408" y="194" width="104" height="318" fill="#e0356b"/><circle cx="256" cy="250" r="182" fill="#ff9a35"/></g>
+<defs><clipPath id="pane4"><rect x="0" y="318" width="176" height="194"/></clipPath></defs><g clip-path="url(#pane4)"><rect x="0" y="318" width="176" height="194" fill="#1f9bc4"/><circle cx="256" cy="250" r="182" fill="#ffc94a"/></g><circle cx="256" cy="250" r="182" fill="none" stroke="#1b1326" stroke-width="16"/>
+</g>
+</svg>

@@ -1,0 +1,40 @@
+<!--
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/23 17:10:15.817131
++ Revised: 	2026/12/23 17:10:15.817131
+-->
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="256" height="256">
+<style>
+.sun { animation: sun 9s infinite }
+.pane { animation: pane 9s infinite }
+@keyframes sun {
+  0%, 30% { transform: none; animation-timing-function: cubic-bezier(.5, 0, .8, .4) }
+  42%, 74% { transform: translateY(480px); animation-timing-function: cubic-bezier(.15, .7, .3, 1) }
+  92%, 100% { transform: none }
+}
+@keyframes pane {
+  0%, 42% { transform: none; animation-timing-function: cubic-bezier(.6, 0, .9, .5) }
+  47%, 58% { transform: translate(var(--x, 0), var(--y, 0)); animation-timing-function: cubic-bezier(.1, .8, .2, 1) }
+  66%, 100% { transform: none }
+}
+@media (prefers-reduced-motion: reduce) { .sun, .pane { animation: none } }
+</style>
+<defs>
+<clipPath id="edge"><rect width="512" height="512" rx="102"/></clipPath>
+<clipPath id="pane0"><rect width="176" height="300"/></clipPath>
+<clipPath id="pane1"><rect x="194" width="318" height="176"/></clipPath>
+<clipPath id="pane2"><rect x="194" y="194" width="196" height="318"/></clipPath>
+<clipPath id="pane3"><rect x="408" y="194" width="104" height="318"/></clipPath>
+<clipPath id="pane4"><rect y="318" width="176" height="194"/></clipPath>
+</defs>
+<g clip-path="url(#edge)">
+<rect width="512" height="512" fill="#1b1326"/>
+<g class="pane" clip-path="url(#pane0)" style="--x: -180px"><rect width="512" height="512" fill="#ff5a4d"/><circle class="sun" cx="256" cy="250" r="182" fill="#ffe58a"/></g>
+<g class="pane" clip-path="url(#pane1)" style="--y: -180px; animation-delay: .12s"><rect width="512" height="512" fill="#ff9a35"/><circle class="sun" cx="256" cy="250" r="182" fill="#fff0b0"/></g>
+<g class="pane" clip-path="url(#pane3)" style="--x: 108px; animation-delay: .24s"><rect width="512" height="512" fill="#e0356b"/><circle class="sun" cx="256" cy="250" r="182" fill="#ff9a35"/></g>
+<g class="pane" clip-path="url(#pane2)" style="--y: 322px; animation-delay: .36s"><rect width="512" height="512" fill="#145a91"/><circle class="sun" cx="256" cy="250" r="182" fill="#ffc94a"/></g>
+<g class="pane" clip-path="url(#pane4)" style="--x: -180px; animation-delay: .48s"><rect width="512" height="512" fill="#1f9bc4"/><circle class="sun" cx="256" cy="250" r="182" fill="#ffc94a"/></g>
+<circle class="sun" cx="256" cy="250" r="182" fill="none" stroke="#1b1326" stroke-width="16"/>
+</g>
+</svg>

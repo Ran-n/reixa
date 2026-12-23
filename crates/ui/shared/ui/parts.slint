@@ -1,4 +1,32 @@
+import { LineEdit } from "std-widgets.slint";
 import { Look } from "theme.slint";
+
+// A click on something that takes no focus itself says so here, and a box being edited lets go.
+export global Focus {
+    out property <int> times;
+    public function away() { self.times += 1; }
+}
+
+// A box that saves on Enter or when it is left, and goes back on Escape.
+export component NameBox inherits LineEdit {
+    in property <string> value;
+    callback saved(string);
+    text: root.value;
+    changed value => { self.text = root.value; }
+    function save() {
+        if self.text != root.value { root.saved(self.text); }
+    }
+    accepted => { root.save(); Focus.away(); }
+    changed has-focus => { if !self.has-focus { root.save(); } }
+    key-pressed(e) => {
+        if e.text == Key.Escape {
+            self.text = root.value;
+            Focus.away();
+            return EventResult.accept;
+        }
+        return EventResult.reject;
+    }
+}
 
 // Drawn on a 16 px square.
 export component Icon inherits Path {
@@ -15,6 +43,8 @@ export component Icon inherits Path {
 export global Shapes {
     out property <string> left: "M2 3 H14 V13 H2 Z M6 3 V13";
     out property <string> right: "M2 3 H14 V13 H2 Z M10 3 V13";
+    out property <string> down: "M4 6 L8 10 L12 6";
+    out property <string> up: "M4 10 L8 6 L12 10";
     out property <string> plus: "M8 3 V13 M3 8 H13";
     out property <string> cross: "M4 4 L12 12 M12 4 L4 12";
     out property <string> pause: "M5.5 3 V13 M10.5 3 V13";
@@ -27,7 +57,7 @@ export component IconButton inherits Rectangle {
     in property <string> shape;
     in property <string> label;
     in property <bool> enabled: true;
-    callback clicked <=> area.clicked;
+    callback clicked();
     width: 32px;
     height: 32px;
     border-radius: 6px;
@@ -35,8 +65,8 @@ export component IconButton inherits Rectangle {
     opacity: root.enabled ? 1 : 0.35;
     accessible-role: button;
     accessible-label: root.label;
-    accessible-action-default => { area.clicked(); }
-    area := TouchArea { enabled: root.enabled; }
+    accessible-action-default => { root.clicked(); }
+    area := TouchArea { enabled: root.enabled; clicked => { Focus.away(); root.clicked(); } }
     Icon { shape: root.shape; }
 }
 
@@ -44,14 +74,14 @@ export component Row inherits Rectangle {
     in property <string> text;
     in property <string> shape;
     in property <bool> chosen;
-    callback clicked <=> area.clicked;
+    callback clicked();
     height: 36px;
     border-radius: 6px;
     background: root.chosen ? Look.tint : area.has-hover ? Look.hover : transparent;
     accessible-role: button;
     accessible-label: root.text;
-    accessible-action-default => { area.clicked(); }
-    area := TouchArea { }
+    accessible-action-default => { root.clicked(); }
+    area := TouchArea { clicked => { Focus.away(); root.clicked(); } }
     HorizontalLayout {
         padding-left: 10px;
         padding-right: 10px;

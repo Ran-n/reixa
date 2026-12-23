@@ -1,6 +1,6 @@
-import { CheckBox, ComboBox, LineEdit, ScrollView } from "std-widgets.slint";
+import { CheckBox, ComboBox, ScrollView } from "std-widgets.slint";
 import { Look } from "theme.slint";
-import { Heading, Note } from "parts.slint";
+import { Heading, NameBox, Note } from "parts.slint";
 
 export struct SettingsView {
     theme: int, language: int, drag-key: int, start-with-windows: bool,
@@ -13,11 +13,11 @@ component KeyRow inherits HorizontalLayout {
     callback changed(string);
     spacing: 12px;
     Text { text: root.label; color: Look.ink; vertical-alignment: center; horizontal-stretch: 1; }
-    edit := LineEdit {
+    NameBox {
         width: 170px;
-        text: root.keys;
+        value: root.keys;
         accessible-label: root.label;
-        accepted(t) => { root.changed(t); }
+        saved(t) => { root.changed(t); }
     }
 }
 

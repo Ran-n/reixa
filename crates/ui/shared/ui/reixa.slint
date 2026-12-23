@@ -1,6 +1,6 @@
-import { Button, CheckBox, LineEdit, Palette } from "std-widgets.slint";
+import { Button, CheckBox, Palette } from "std-widgets.slint";
 import { Look } from "theme.slint";
-import { Heading, IconButton, Note, Row, Shapes } from "parts.slint";
+import { Focus, Heading, IconButton, NameBox, Note, Row, Shapes } from "parts.slint";
 import { CellView, LineView, MonitorView, Picture } from "picture.slint";
 import { GridView, Inspector, RuleView } from "inspector.slint";
 import { SettingsPage, SettingsView } from "settings.slint";
@@ -23,6 +23,8 @@ export component ReixaWindow inherits Window {
     in property <int> theme;
     changed theme => { self.follow-theme(); }
     init => { self.follow-theme(); }
+    property <int> times-away: Focus.times;
+    changed times-away => { nowhere.focus(); }
     function follow-theme() {
         Palette.color-scheme = root.theme == 1 ? ColorScheme.light : root.theme == 2 ? ColorScheme.dark : ColorScheme.unknown;
         Look.dark = Palette.color-scheme == ColorScheme.dark;
@@ -48,6 +50,8 @@ export component ReixaWindow inherits Window {
     in property <string> message;
 
     callback fold(bool, bool);
+    in property <bool> more-options;
+    callback open-more(bool);
     callback open-layout(int);
     callback add-layout();
     callback rename-layout(string);
@@ -70,10 +74,16 @@ export component ReixaWindow inherits Window {
     callback merge();
     callback remove-grid();
     callback empty-grid();
+    in property <[string]> monitor-labels;
+    callback move-grid(int);
     in property <[string]> choice-labels: [root.empty-label];
     in property <[string]> choice-handles;
     out property <string> empty-label: @tr("Empty");
     callback fill-cell(string);
+
+    // under everything: a click on nothing lets go of the box being edited
+    TouchArea { clicked => { Focus.away(); } }
+    nowhere := FocusScope { width: 0; height: 0; }
 
     HorizontalLayout {
         if root.left-panel: Rectangle {
@@ -98,7 +108,7 @@ export component ReixaWindow inherits Window {
                 padding: 8px;
                 spacing: 6px;
                 IconButton { shape: Shapes.left; label: root.left-panel ? @tr("Hide the left panel") : @tr("Show the left panel"); clicked => { root.fold(!root.left-panel, root.right-panel); } }
-                if !root.in-settings: LineEdit { property <string> now: root.layouts[root.active]; changed now => { self.text = self.now; } width: 190px; text: root.layouts[root.active]; accessible-label: @tr("Name of the layout"); accepted(t) => { root.rename-layout(t); } }
+                if !root.in-settings: NameBox { width: 190px; value: root.layouts[root.active]; accessible-label: @tr("Name of the layout"); saved(t) => { if t == "" { self.text = self.value; } else { root.rename-layout(t); } } }
                 if !root.in-settings && root.layouts.length > 1: Button { text: @tr("Remove"); clicked => { root.remove-layout(); } }
                 Rectangle { horizontal-stretch: 1; }
                 IconButton { shape: Shapes.undo; label: @tr("Undo"); enabled: root.can-undo; clicked => { root.undo(); } }
@@ -129,35 +139,31 @@ export component ReixaWindow inherits Window {
             }
         }
         if root.right-panel && !root.in-settings: Rectangle {
-            width: 280px;
+            width: 300px;
             Rectangle { x: 0; width: 1px; background: Look.line; }
             if root.grid.id == 0: VerticalLayout {
                 padding: 16px;
                 alignment: start;
                 Note { text: @tr("Click a monitor to give it a grid. The others are left alone."); }
             }
-            if root.grid.id != 0: VerticalLayout {
-                Inspector {
-                    vertical-stretch: 1;
-                    grid: root.grid;
-                    rules: root.rules;
-                    choices: root.choice-labels;
-                    fill(i) => { root.fill-cell(i > 0 ? root.choice-handles[i - 1] : ""); }
-                    rename(t) => { root.rename-grid(t); }
-                    resize(r, c) => { root.resize-grid(r, c); }
-                    set-when-full(w) => { root.set-when-full(w); }
-                    add-rule(a) => { root.add-rule(a); }
-                    set-rule(i, r) => { root.set-rule(i, r); }
-                    remove-rule(i) => { root.remove-rule(i); }
-                    merge => { root.merge(); }
-                    remove-grid => { root.remove-grid(); }
-                }
-                VerticalLayout {
-                    padding: 16px;
-                    spacing: 8px;
-                    Button { text: @tr("Take every window out"); clicked => { root.empty-grid(); } }
-                    Note { text: @tr("Only the windows you drag in or choose join the grid. Your changes save by themselves."); }
-                }
+            if root.grid.id != 0: Inspector {
+                grid: root.grid;
+                rules: root.rules;
+                choices: root.choice-labels;
+                monitors: root.monitor-labels;
+                more: root.more-options;
+                rename(t) => { root.rename-grid(t); }
+                resize(r, c) => { root.resize-grid(r, c); }
+                move-to(i) => { root.move-grid(i); }
+                fill(i) => { root.fill-cell(i > 0 ? root.choice-handles[i - 1] : ""); }
+                merge => { root.merge(); }
+                set-more(m) => { root.open-more(m); }
+                set-when-full(w) => { root.set-when-full(w); }
+                add-rule(a) => { root.add-rule(a); }
+                set-rule(i, r) => { root.set-rule(i, r); }
+                remove-rule(i) => { root.remove-rule(i); }
+                empty-grid => { root.empty-grid(); }
+                remove-grid => { root.remove-grid(); }
             }
         }
     }

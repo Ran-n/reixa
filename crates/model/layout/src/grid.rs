@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.495555
-+ Revised: 	2026/12/23 12:45:13.495555
++ Revised: 	2026/12/23 17:29:40.852790
 */
 
 use serde::{Deserialize, Serialize};
@@ -78,12 +78,16 @@ pub enum Columns {
     WithExtra,
 }
 
-/// The window last seen in a cell, so it can come back to it.
+/// The window last seen in a cell. The same window is held again after Reixa restarts; another one with the same
+/// program and title only when a rule brings it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Place {
     pub cell: Cell,
     pub app: String,
     pub title: String,
+    /// The system's name for the window, for as long as it is open.
+    #[serde(default)]
+    pub window: isize,
 }
 
 /// A grid on one monitor.
@@ -203,7 +207,7 @@ impl Grid {
 
     /// Notes which window is in a cell. A window has one place; a cell remembers one window.
     pub fn remember(&mut self, place: Place) {
-        self.places.retain(|p| p.cell != place.cell && !(p.app == place.app && p.title == place.title));
+        self.places.retain(|p| p.cell != place.cell && p.window != place.window);
         self.places.push(place);
     }
 

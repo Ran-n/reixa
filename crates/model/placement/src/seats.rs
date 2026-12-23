@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.769509
-+ Revised: 	2026/12/23 12:45:13.769509
++ Revised: 	2026/12/23 17:29:43.872662
 */
 
 use std::collections::BTreeMap;
@@ -68,8 +68,14 @@ impl Seats {
 
     /// The free cell this window was last seen in.
     pub fn old_cell(&self, grid: &Grid, app: &str, title: &str) -> Option<Cell> {
-        let place = grid.places.iter().find(|p| !title.is_empty() && p.app == app && p.title == title)?;
-        (grid.cells().contains(&place.cell) && self.is_free(grid.id, place.cell)).then_some(place.cell)
+        let places = grid.places.iter().filter(|p| !title.is_empty() && p.app == app && p.title == title);
+        places.map(|p| p.cell).find(|c| grid.cells().contains(c) && self.is_free(grid.id, *c))
+    }
+
+    /// The cell this very window was in before Reixa restarted.
+    pub fn own_cell(&self, grid: &Grid, handle: Handle, app: &str) -> Option<Cell> {
+        let place = grid.places.iter().find(|p| p.window == handle && p.app == app)?;
+        (Self::exists(grid, place.cell) && self.is_free(grid.id, place.cell)).then_some(place.cell)
     }
 
     /// Whether a cell still exists after the grid was changed.
@@ -79,11 +85,11 @@ impl Seats {
 }
 
 impl Seat {
-    /// Notes in the grid who sits here. An untitled window can't be recognised later, so it isn't noted.
-    pub(crate) fn note_in(&self, grid: &mut Grid) {
-        let same = |p: &Place| p.cell == self.cell && p.app == self.app && p.title == self.title;
-        if !self.title.is_empty() && !grid.places.iter().any(same) {
-            grid.remember(Place { cell: self.cell, app: self.app.clone(), title: self.title.clone() });
+    /// Notes in the grid who sits here.
+    pub(crate) fn note_in(&self, grid: &mut Grid, window: Handle) {
+        let place = Place { cell: self.cell, app: self.app.clone(), title: self.title.clone(), window };
+        if !grid.places.contains(&place) {
+            grid.remember(place);
         }
     }
 }

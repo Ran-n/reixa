@@ -1,4 +1,5 @@
 import { Look } from "theme.slint";
+import { Focus } from "parts.slint";
 
 // Every position is a share of the picture, from 0 to 1.
 export struct MonitorView { name: string, label: string, x: float, y: float, w: float, h: float, has-grid: bool }
@@ -46,7 +47,7 @@ export component Picture inherits Rectangle {
             add := TouchArea {
                 enabled: !m.has-grid;
                 mouse-cursor: pointer;
-                clicked => { root.add-grid(m.name); }
+                clicked => { Focus.away(); root.add-grid(m.name); }
             }
             if !m.has-grid: VerticalLayout {
                 alignment: center;
@@ -94,7 +95,7 @@ export component Picture inherits Rectangle {
                     mouse-cursor: pointer;
                     property <bool> shift;
                     pointer-event(e) => {
-                        if e.kind == PointerEventKind.down { self.shift = e.modifiers.shift; }
+                        if e.kind == PointerEventKind.down { Focus.away(); self.shift = e.modifiers.shift; }
                         if e.kind == PointerEventKind.up && root.carried != "" {
                             root.carry(root.carried, root.carried-x / sheet.width, root.carried-y / sheet.height);
                             root.carried = "";
@@ -125,6 +126,7 @@ export component Picture inherits Rectangle {
             background: grip.has-hover || grip.pressed ? Look.accent : transparent;
             grip := TouchArea {
                 mouse-cursor: l.upright ? ew-resize : ns-resize;
+                pointer-event(e) => { if e.kind == PointerEventKind.down { Focus.away(); } }
                 moved => {
                     root.move-line(l.grid, l.upright, l.index,
                         (parent.x + self.mouse-x) / sheet.width, (parent.y + self.mouse-y) / sheet.height);

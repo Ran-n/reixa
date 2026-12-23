@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:55:22.022152
-+ Revised: 	2026/12/23 15:49:18.652118
++ Revised: 	2026/12/23 17:29:39.396673
 */
 
 //! Turns what the keeper knows into what the window draws.
@@ -77,6 +77,7 @@ pub fn draw(window: &ReixaWindow, s: &Snapshot, chosen: Chosen) {
     window.set_can_undo(s.can_undo);
     window.set_left_panel(settings.panels.left);
     window.set_right_panel(settings.panels.right);
+    window.set_more_options(settings.panels.more);
     window.set_message(s.save_error.as_deref().unwrap_or_default().into());
     window.set_settings(settings_view(settings, &s.refused));
     draw_picture(window, s, chosen);
@@ -93,6 +94,10 @@ fn draw_picture(window: &ReixaWindow, s: &Snapshot, chosen: Chosen) {
         label: label(i, m),
         shown: !layout.hidden_monitors.contains(&m.name),
     })));
+    let labels: Vec<SharedString> = s.monitors.iter().enumerate().map(|(i, m)| label(i, m)).collect();
+    if !slint::Model::iter(&window.get_monitor_labels()).eq(labels.iter().cloned()) {
+        window.set_monitor_labels(list(labels));
+    }
     let place = |m: &MonitorInfo| s.monitors.iter().position(|o| o.name == m.name).unwrap_or(0);
     window.set_monitors(list(shown.iter().map(|m| {
         let (x, y, w, h) = frame.share(Rect::new(m.bounds.0, m.bounds.1, m.bounds.2, m.bounds.3));
@@ -160,6 +165,7 @@ fn draw_grid(window: &ReixaWindow, s: &Snapshot, chosen: Chosen) {
             WhenFull::LeaveAlone => 1,
             WhenFull::Stack => 2,
         },
+        monitor: s.monitors.iter().position(|m| m.name == g.monitor).map_or(-1, |i| i as i32),
         has_cell: chosen.from.is_some(),
         choice: choice.map_or(0, |i| i as i32 + 1),
         can_merge: chosen.span().is_some_and(|s| s.rows * s.cols > 1),
