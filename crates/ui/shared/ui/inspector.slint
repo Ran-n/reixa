@@ -1,0 +1,72 @@
+import { Button, ComboBox, LineEdit, ScrollView, SpinBox } from "std-widgets.slint";
+import { Look } from "theme.slint";
+import { Heading, IconButton, Note, Shapes } from "parts.slint";
+
+export struct RuleView { app: string, title: string, running: string }
+export struct GridView { id: int, name: string, rows: int, cols: int, when-full: int, can-merge: bool, app: string }
+
+// The settings of the chosen grid.
+export component Inspector inherits ScrollView {
+    in property <GridView> grid;
+    in property <[RuleView]> rules;
+    callback rename(string);
+    callback resize(int, int);
+    callback set-when-full(int);
+    callback add-rule(string);
+    callback set-rule(int, RuleView);
+    callback remove-rule(int);
+    callback merge();
+    callback remove-grid();
+    // A box the user has touched stops following its binding, so changes from elsewhere are put in by hand.
+    changed grid => {
+        name.text = root.grid.name;
+        rows.value = root.grid.rows;
+        cols.value = root.grid.cols;
+        full.current-index = root.grid.when-full;
+    }
+    VerticalLayout {
+        alignment: start;
+        padding: 16px;
+        spacing: 12px;
+        name := LineEdit { text: root.grid.name; accessible-label: @tr("Name of the grid"); accepted(t) => { root.rename(t); } }
+        HorizontalLayout {
+            Text { text: @tr("Rows"); color: Look.ink; vertical-alignment: center; }
+            rows := SpinBox { width: 110px; minimum: 1; maximum: 12; value: root.grid.rows; edited(v) => { root.resize(v, root.grid.cols); } }
+        }
+        HorizontalLayout {
+            Text { text: @tr("Columns"); color: Look.ink; vertical-alignment: center; }
+            cols := SpinBox { width: 110px; minimum: 1; maximum: 12; value: root.grid.cols; edited(v) => { root.resize(root.grid.rows, v); } }
+        }
+        Button { text: @tr("Merge the chosen cells"); enabled: root.grid.can-merge; clicked => { root.merge(); } }
+        Heading { text: @tr("When the grid is full"); }
+        full := ComboBox {
+            model: [@tr("Add a column"), @tr("Leave the window alone"), @tr("Stack it on the last cell")];
+            current-index: root.grid.when-full;
+            selected => { root.set-when-full(self.current-index); }
+        }
+        Heading { text: @tr("Windows that join by themselves"); }
+        Note { text: root.rules.length == 0 ? @tr("None. Any window you drop here stays.") : @tr("A window has to match every box you fill in. Any other window can still be dropped here."); }
+        for r[i] in root.rules: Rectangle {
+            property <RuleView> now: r;
+            changed now => { app.text = r.app; running.text = r.running; title.text = r.title; }
+            border-width: 1px;
+            border-color: Look.line;
+            border-radius: 6px;
+            HorizontalLayout {
+                padding: 8px;
+                spacing: 4px;
+                VerticalLayout {
+                    spacing: 6px;
+                    app := LineEdit { text: r.app; placeholder-text: @tr("Program, such as alacritty"); edited(t) => { root.set-rule(i, { app: t, title: title.text, running: running.text }); } }
+                    running := LineEdit { text: r.running; placeholder-text: @tr("Running inside, such as claude"); edited(t) => { root.set-rule(i, { app: app.text, title: title.text, running: t }); } }
+                    title := LineEdit { text: r.title; placeholder-text: @tr("Words in the title"); edited(t) => { root.set-rule(i, { app: app.text, title: t, running: running.text }); } }
+                }
+                IconButton { shape: Shapes.cross; label: @tr("Remove this rule"); clicked => { root.remove-rule(i); } }
+            }
+        }
+        if root.grid.app != "": Button { text: @tr("Always bring {} here", root.grid.app); clicked => { root.add-rule(root.grid.app); } }
+        Button { text: @tr("Add a rule"); clicked => { root.add-rule(""); } }
+        Rectangle { height: 8px; }
+        Button { text: @tr("Remove this grid"); clicked => { root.remove-grid(); } }
+    }
+}

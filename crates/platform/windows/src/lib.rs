@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.985432
-+ Revised: 	2026/12/23 12:45:13.985432
++ Revised: 	2026/12/23 13:01:55.667442
 */
 
 //! What Reixa asks of Windows. Every rectangle is (left, top, right, bottom) in real pixels.
@@ -11,6 +11,7 @@ pub mod autostart;
 pub mod events;
 pub mod instance;
 pub mod monitors;
+pub mod overlay;
 mod processes;
 pub mod windows;
 

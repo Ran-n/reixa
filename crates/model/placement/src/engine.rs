@@ -1,12 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.703120
-+ Revised: 	2026/12/23 12:45:13.703120
++ Revised: 	2026/12/23 13:01:55.034128
 */
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use reixa_layout::{Cell, Grid, Layout, Point, Rect};
+use reixa_layout::{Cell, Columns, Grid, Layout, Point, Rect};
 
 use crate::seats::Seats;
 use crate::{Dropped, Handle, Monitor, Move, Open, Seat, SeatedBy, State};
@@ -85,14 +85,20 @@ impl Engine {
     #[must_use]
     pub fn cell_at(&self, layout: &Layout, monitors: &[Monitor], at: Point) -> Option<(u32, Cell)> {
         layout.grids.iter().find_map(|g| {
-            let area = area_of(g, monitors)?;
-            let columns = self.seats.columns(g);
-            let mut cells = g.cells();
-            if columns == reixa_layout::Columns::WithExtra {
-                cells.extend(g.extra_cells());
-            }
-            cells.into_iter().find(|c| g.rect(*c, area, columns).contains(at)).map(|c| (g.id, c))
+            let cells = self.cells_of(g, area_of(g, monitors)?);
+            cells.into_iter().find(|(_, r)| r.contains(at)).map(|(c, _)| (g.id, c))
         })
+    }
+
+    /// Every cell of a grid as it is now, and where it is on `area`.
+    #[must_use]
+    pub fn cells_of(&self, grid: &Grid, area: Rect) -> Vec<(Cell, Rect)> {
+        let columns = self.seats.columns(grid);
+        let mut cells = grid.cells();
+        if columns == Columns::WithExtra {
+            cells.extend(grid.extra_cells());
+        }
+        cells.into_iter().map(|c| (c, grid.rect(c, area, columns))).collect()
     }
 
     /// The user's choice wins over the window already there, which moves to a free cell, or stays underneath

@@ -1,0 +1,170 @@
+msgid ""
+msgstr ""
+"Language: gl\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "A window has to match every box you fill in. Any other window can still be dropped here."
+msgstr "A xanela ten que cumprir todo o que enchas. As demais tamén se poden soltar aquí."
+
+msgid "Add a column"
+msgstr "Engadir unha columna"
+
+msgid "Add a grid"
+msgstr "Engadir unha reixa"
+
+msgid "Add a rule"
+msgstr "Engadir unha regra"
+
+msgid "Always bring {} here"
+msgstr "Traer sempre {} aquí"
+
+msgid "Appearance"
+msgstr "Aparencia"
+
+msgid "Click a monitor to give it a grid. The others are left alone."
+msgstr "Preme nunha pantalla para poñerlle unha reixa. As demais non se tocan."
+
+msgid "Columns"
+msgstr "Columnas"
+
+msgid "Dark"
+msgstr "Escura"
+
+msgid "Drag a window onto a cell to keep it there. Drag a line to resize cells; Shift and click to choose several."
+msgstr "Arrastra unha xanela a unha cela para que quede nela. Arrastra unha liña para cambiar o tamaño; Maiús e clic para escoller varias."
+
+msgid "Empty cell"
+msgstr "Cela baleira"
+
+msgid "Hide the left panel"
+msgstr "Agochar o panel esquerdo"
+
+msgid "Hide the right panel"
+msgstr "Agochar o panel dereito"
+
+msgid "Hold Shift to drop a window into a grid"
+msgstr "Premer Maiús para soltar unha xanela nunha reixa"
+
+msgid "Hold Shift while you drag a window to drop it into a cell. Drag a line to resize cells; Shift and click to choose several."
+msgstr "Preme Maiús mentres arrastras unha xanela para soltala nunha cela. Arrastra unha liña para cambiar o tamaño; Maiús e clic para escoller varias."
+
+msgid "Keyboard shortcuts"
+msgstr "Atallos de teclado"
+
+msgid "Language"
+msgstr "Lingua"
+
+msgid "Leave the window alone"
+msgstr "Deixar a xanela onde está"
+
+msgid "Light"
+msgstr "Clara"
+
+msgid "Like Windows"
+msgstr "Coma Windows"
+
+msgid "Merge the chosen cells"
+msgstr "Unir as celas escollidas"
+
+msgid "Monitors shown"
+msgstr "Pantallas á vista"
+
+msgid "Move the active window to the next cell"
+msgstr "Mover a xanela activa á cela seguinte"
+
+msgid "Name of the grid"
+msgstr "Nome da reixa"
+
+msgid "Name of the layout"
+msgstr "Nome da disposición"
+
+msgid "New layout"
+msgstr "Nova disposición"
+
+msgid "Next layout"
+msgstr "Seguinte disposición"
+
+msgid "None. Any window you drop here stays."
+msgstr "Ningunha. Calquera xanela que soltes aquí queda."
+
+msgid "Not available, or used by another program: {}"
+msgstr "Non dispoñible, ou xa o usa outro programa: {}"
+
+msgid "Open Reixa"
+msgstr "Abrir Reixa"
+
+msgid "Pause"
+msgstr "Pausar"
+
+msgid "Pause or resume"
+msgstr "Pausar ou continuar"
+
+msgid "Paused: windows move freely."
+msgstr "En pausa: as xanelas móvense libremente."
+
+msgid "Program, such as alacritty"
+msgstr "Programa, por exemplo alacritty"
+
+msgid "Quit"
+msgstr "Saír"
+
+msgid "Reixa (paused)"
+msgstr "Reixa (en pausa)"
+
+msgid "Release this window"
+msgstr "Soltar esta xanela"
+
+msgid "Remove"
+msgstr "Quitar"
+
+msgid "Remove this grid"
+msgstr "Quitar esta reixa"
+
+msgid "Remove this rule"
+msgstr "Quitar esta regra"
+
+msgid "Resume"
+msgstr "Continuar"
+
+msgid "Rows"
+msgstr "Filas"
+
+msgid "Running inside, such as claude"
+msgstr "Executándose dentro, por exemplo claude"
+
+msgid "Settings"
+msgstr "Axustes"
+
+msgid "Show the left panel"
+msgstr "Amosar o panel esquerdo"
+
+msgid "Show the right panel"
+msgstr "Amosar o panel dereito"
+
+msgid "Split this cell"
+msgstr "Dividir esta cela"
+
+msgid "Stack it on the last cell"
+msgstr "Poñela enriba da última cela"
+
+msgid "Start with Windows"
+msgstr "Iniciar con Windows"
+
+msgid "Undo"
+msgstr "Desfacer"
+
+msgid "When the grid is full"
+msgstr "Cando a reixa estea chea"
+
+msgid "Windows that join by themselves"
+msgstr "Xanelas que entran soas"
+
+msgid "Without Shift, every window you drop on a grid stays there."
+msgstr "Sen Maiús, calquera xanela que soltes nunha reixa queda nela."
+
+msgid "Words in the title"
+msgstr "Palabras do título"
+
+msgid "Write it like Ctrl+Alt+P and press Enter. Leave it empty to turn it off."
+msgstr "Escríbeo coma Ctrl+Alt+P e preme Intro. Déixao baleiro para desactivalo."

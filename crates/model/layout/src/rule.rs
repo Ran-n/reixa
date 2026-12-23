@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.587769
-+ Revised: 	2026/12/23 12:45:13.587769
++ Revised: 	2026/12/23 13:01:54.797926
 */
 
 use serde::{Deserialize, Serialize};
@@ -44,7 +44,8 @@ impl Rule {
 }
 
 /// `Alacritty` and `alacritty.exe` are the same program.
-fn same_program(a: &str, b: &str) -> bool {
+#[must_use]
+pub fn same_program(a: &str, b: &str) -> bool {
     let plain = |s: &str| {
         let s = s.to_lowercase();
         s.strip_suffix(".exe").map(str::to_owned).unwrap_or(s)

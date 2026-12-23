@@ -1,0 +1,27 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/23 12:55:23.448376
+#+ Revised: 	2026/12/23 12:55:23.448376
+# ------------------------------------------------------------------------------
+
+[package]
+name = "reixa-storage"
+version.workspace = true
+edition.workspace = true
+description = "reixa: the saved file, never left half written"
+authors.workspace = true
+license-file.workspace = true
+publish.workspace = true
+autotests = false
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true

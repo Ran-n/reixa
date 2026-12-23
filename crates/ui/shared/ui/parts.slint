@@ -1,0 +1,83 @@
+import { Look } from "theme.slint";
+
+// Drawn on a 16 px square.
+export component Icon inherits Path {
+    in property <string> shape;
+    width: 16px;
+    height: 16px;
+    viewbox-width: 16;
+    viewbox-height: 16;
+    commands: shape;
+    stroke: Look.ink;
+    stroke-width: 1.4px;
+}
+
+export global Shapes {
+    out property <string> left: "M2 3 H14 V13 H2 Z M6 3 V13";
+    out property <string> right: "M2 3 H14 V13 H2 Z M10 3 V13";
+    out property <string> plus: "M8 3 V13 M3 8 H13";
+    out property <string> cross: "M4 4 L12 12 M12 4 L4 12";
+    out property <string> pause: "M5.5 3 V13 M10.5 3 V13";
+    out property <string> play: "M5 3 L13 8 L5 13 Z";
+    out property <string> cog: "M2 5 H8 M12 5 H14 M10 3 V7 M2 11 H4 M8 11 H14 M6 9 V13";
+    out property <string> undo: "M6 3 L3 6 L6 9 M3 6 H10 A3.5 3.5 0 0 1 10 13 H6";
+}
+
+export component IconButton inherits Rectangle {
+    in property <string> shape;
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback clicked <=> area.clicked;
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    background: area.has-hover && root.enabled ? Look.hover : transparent;
+    opacity: root.enabled ? 1 : 0.35;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { area.clicked(); }
+    area := TouchArea { enabled: root.enabled; }
+    Icon { shape: root.shape; }
+}
+
+export component Row inherits Rectangle {
+    in property <string> text;
+    in property <string> shape;
+    in property <bool> chosen;
+    callback clicked <=> area.clicked;
+    height: 36px;
+    border-radius: 6px;
+    background: root.chosen ? Look.tint : area.has-hover ? Look.hover : transparent;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { area.clicked(); }
+    area := TouchArea { }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 8px;
+        if root.shape != "": VerticalLayout {
+            alignment: center;
+            Icon { shape: root.shape; }
+        }
+        Text {
+            text: root.text;
+            color: Look.ink;
+            font-weight: root.chosen ? 600 : 400;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+export component Heading inherits Text {
+    color: Look.ink;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+export component Note inherits Text {
+    color: Look.soft;
+    font-size: 13px;
+    wrap: word-wrap;
+}

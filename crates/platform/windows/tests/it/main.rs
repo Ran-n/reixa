@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:14.127604
-+ Revised: 	2026/12/23 12:45:14.127604
++ Revised: 	2026/12/23 13:01:57.062996
 */
 
 #![cfg(windows)]
@@ -47,4 +47,14 @@ fn starting_with_windows_can_be_set_and_removed() {
     autostart::set(&name, None).unwrap();
     assert_eq!(autostart::command(&name), None);
     autostart::set(&name, None).unwrap();
+}
+
+#[test]
+fn shortcuts_are_read_as_written() {
+    use reixa_windows::events::{ALT, CTRL, Keys, WIN};
+    assert_eq!(Keys::parse("Ctrl+Alt+P"), Some(Keys { held: CTRL | ALT, key: 0x50 }));
+    assert_eq!(Keys::parse("win + F12"), Some(Keys { held: WIN, key: 0x7b }));
+    for bad in ["", "P", "Ctrl+", "Ctrl+F25", "Hyper+P"] {
+        assert_eq!(Keys::parse(bad), None, "{bad}");
+    }
 }

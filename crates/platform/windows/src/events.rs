@@ -1,13 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.905742
-+ Revised: 	2026/12/23 12:45:13.905742
++ Revised: 	2026/12/23 13:01:55.384729
 */
 
 //! Drags of other programs' windows, and the global shortcuts, told as they happen.
 
 use std::cell::RefCell;
-use std::sync::mpsc;
+use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::thread::JoinHandle;
 
 use windows_sys::Win32::Foundation::{HWND, POINT};
@@ -19,8 +19,24 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     DispatchMessageW, EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZESTART, GetCursorPos, GetMessageW, GetWindowRect,
-    MSG, PostThreadMessageW, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_HOTKEY, WM_QUIT,
+    KillTimer, MSG, PostThreadMessageW, SetTimer, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_HOTKEY, WM_QUIT,
+    WM_TIMER,
 };
+
+use crate::Edges;
+use crate::overlay::Overlay;
+
+/// How often the highlighted cells follow the pointer and the Shift key, in milliseconds.
+const FOLLOW: u32 = 30;
+
+/// What a drag shows; the owner keeps it up to date.
+#[derive(Clone, Debug, Default)]
+pub struct Targets {
+    pub cells: Vec<Edges>,
+    pub needs_shift: bool,
+}
+
+pub type SharedTargets = Arc<Mutex<Targets>>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Event {
@@ -64,6 +80,8 @@ type Tell = Box<dyn Fn(Event)>;
 
 thread_local! {
     static TELL: RefCell<Option<Tell>> = const { RefCell::new(None) };
+    static TARGETS: RefCell<SharedTargets> = RefCell::default();
+    static OVERLAY: RefCell<Option<Overlay>> = const { RefCell::new(None) };
     static STARTED: RefCell<Option<(isize, (i32, i32))>> = const { RefCell::new(None) };
 }
 
@@ -71,10 +89,15 @@ thread_local! {
 ///
 /// # Errors
 /// When the thread can't be started.
-pub fn listen(shortcuts: Vec<Keys>, tell: impl Fn(Event) + Send + 'static) -> std::io::Result<Listener> {
+pub fn listen(
+    shortcuts: Vec<Keys>,
+    targets: SharedTargets,
+    tell: impl Fn(Event) + Send + 'static,
+) -> std::io::Result<Listener> {
     let (ready, started) = mpsc::channel();
     let thread = std::thread::Builder::new().name("reixa-events".into()).spawn(move || {
         TELL.set(Some(Box::new(tell)));
+        TARGETS.set(targets);
         let refused = shortcuts.iter().enumerate().filter(|(i, k)| !register(*i, **k)).map(|(i, _)| i).collect();
         // SAFETY: the hook calls back on this thread, from the message loop below, and is removed after it.
         unsafe {
@@ -116,9 +139,29 @@ fn run_messages() {
         if msg.message == WM_HOTKEY {
             say(Event::Shortcut(msg.wParam));
         }
+        if msg.message == WM_TIMER {
+            follow_drag();
+        }
         // SAFETY: as above.
         unsafe { DispatchMessageW(&raw const msg) };
     }
+}
+
+/// Shows the cells while a window is moved with Shift held, or without it when Shift isn't needed.
+fn follow_drag() {
+    let targets = TARGETS.with_borrow(|t| t.lock().unwrap_or_else(PoisonError::into_inner).clone());
+    let moving = STARTED.with_borrow(|s| s.is_some_and(|(h, size)| size_of_window(h as HWND) == size));
+    let wanted = moving && (!targets.needs_shift || shift_is_down()) && !targets.cells.is_empty();
+    OVERLAY.with_borrow_mut(|overlay| match overlay {
+        Some(shown) if wanted => shown.follow_pointer(),
+        None if wanted => *overlay = Some(Overlay::show(&targets.cells)),
+        _ => *overlay = None,
+    });
+}
+
+fn shift_is_down() -> bool {
+    // SAFETY: the query has no preconditions.
+    unsafe { GetAsyncKeyState(i32::from(VK_SHIFT)) < 0 }
 }
 
 fn say(event: Event) {
@@ -129,21 +172,27 @@ fn say(event: Event) {
     });
 }
 
+thread_local! {
+    static TIMER: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 unsafe extern "system" fn on_drag(_: HWINEVENTHOOK, event: u32, h: HWND, _: i32, _: i32, _: u32, _: u32) {
     let (handle, size) = (h as isize, size_of_window(h));
     if event == EVENT_SYSTEM_MOVESIZESTART {
         STARTED.set(Some((handle, size)));
+        // SAFETY: a timer without a window posts to this thread; it is killed when the drag ends.
+        TIMER.set(unsafe { SetTimer(std::ptr::null_mut(), 0, FOLLOW, None) });
         return say(Event::DragStarted(handle));
     }
+    // SAFETY: the timer is this thread's; one that is gone is refused harmlessly.
+    unsafe { KillTimer(std::ptr::null_mut(), TIMER.take()) };
+    OVERLAY.set(None);
     let before = STARTED.take().filter(|(started, _)| *started == handle);
     let mut p = POINT::default();
-    // SAFETY: `p` is a valid buffer; the key query has no preconditions.
-    let shift = unsafe {
-        GetCursorPos(&raw mut p);
-        GetAsyncKeyState(i32::from(VK_SHIFT)) < 0
-    };
+    // SAFETY: `p` is a valid buffer.
+    unsafe { GetCursorPos(&raw mut p) };
     let resized = before.is_none_or(|(_, before)| before != size);
-    say(Event::DragEnded(Drag { handle, pointer: (p.x, p.y), shift, resized }));
+    say(Event::DragEnded(Drag { handle, pointer: (p.x, p.y), shift: shift_is_down(), resized }));
 }
 
 fn size_of_window(h: HWND) -> (i32, i32) {
@@ -151,4 +200,45 @@ fn size_of_window(h: HWND) -> (i32, i32) {
     // SAFETY: `r` is a valid buffer.
     unsafe { GetWindowRect(h, &raw mut r) };
     (r.right - r.left, r.bottom - r.top)
+}
+
+impl Keys {
+    /// Reads `Ctrl+Alt+P`. Letters, digits, F1 to F24 and the arrows work, always with a modifier.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        let mut keys = Self::default();
+        let mut parts: Vec<String> = text.split('+').map(|p| p.trim().to_lowercase()).collect();
+        keys.key = key_code(&parts.pop()?)?;
+        for part in parts {
+            keys.held |= match part.as_str() {
+                "ctrl" => CTRL,
+                "alt" => ALT,
+                "shift" => SHIFT,
+                "win" => WIN,
+                _ => return None,
+            };
+        }
+        (keys.held != 0).then_some(keys)
+    }
+}
+
+fn key_code(name: &str) -> Option<u32> {
+    let mut letters = name.chars();
+    if let (Some(c), None) = (letters.next(), letters.next()) {
+        return c.is_ascii_alphanumeric().then_some(c.to_ascii_uppercase() as u32);
+    }
+    match name {
+        "left" => Some(0x25),
+        "up" => Some(0x26),
+        "right" => Some(0x27),
+        "down" => Some(0x28),
+        _ => name.strip_prefix('f')?.parse().ok().filter(|n| (1..=24).contains(n)).map(|n: u32| 0x6f + n),
+    }
+}
+
+/// The window the user is working in.
+#[must_use]
+pub fn active_window() -> isize {
+    // SAFETY: the query has no preconditions.
+    unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow() as isize }
 }

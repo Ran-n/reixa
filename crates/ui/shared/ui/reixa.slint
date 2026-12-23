@@ -1,0 +1,170 @@
+import { Button, CheckBox, LineEdit, Palette } from "std-widgets.slint";
+import { Look } from "theme.slint";
+import { Heading, IconButton, Note, Row, Shapes } from "parts.slint";
+import { CellView, LineView, MonitorView, Picture } from "picture.slint";
+import { GridView, Inspector, RuleView } from "inspector.slint";
+import { SettingsPage, SettingsView } from "settings.slint";
+export { Look, CellView, LineView, MonitorView, GridView, RuleView, SettingsView }
+
+export struct MonitorChoice { name: string, label: string, shown: bool }
+
+export component ReixaWindow inherits Window {
+    title: "Reixa";
+    icon: @image-url("../../../../assets/logo.svg");
+    preferred-width: 1140px;
+    preferred-height: 620px;
+    min-width: 560px;
+    min-height: 400px;
+    background: Look.back;
+    default-font-family: "Segoe UI";
+    default-font-size: 14px;
+
+    // 0 like Windows, 1 light, 2 dark
+    in property <int> theme;
+    changed theme => { self.follow-theme(); }
+    init => { self.follow-theme(); }
+    function follow-theme() {
+        Palette.color-scheme = root.theme == 1 ? ColorScheme.light : root.theme == 2 ? ColorScheme.dark : ColorScheme.unknown;
+        Look.dark = Palette.color-scheme == ColorScheme.dark;
+    }
+    property <bool> is-dark: Palette.color-scheme == ColorScheme.dark;
+    changed is-dark => { Look.dark = self.is-dark; }
+
+    in property <[string]> layouts;
+    in property <int> active;
+    in property <[MonitorChoice]> choices;
+    in property <[MonitorView]> monitors;
+    in property <[CellView]> cells;
+    in property <[LineView]> lines;
+    in property <float> aspect;
+    in property <GridView> grid;
+    in property <[RuleView]> rules;
+    in property <SettingsView> settings;
+    in property <bool> paused;
+    in property <bool> can-undo;
+    in property <bool> left-panel: true;
+    in property <bool> right-panel: true;
+    in-out property <bool> in-settings;
+    in property <string> message;
+
+    callback fold(bool, bool);
+    callback open-layout(int);
+    callback add-layout();
+    callback rename-layout(string);
+    callback remove-layout();
+    callback show-monitor(string, bool);
+    callback toggle-pause();
+    callback undo();
+    callback edit-settings(SettingsView);
+    callback add-grid(string);
+    callback choose(int, int, int, bool);
+    callback carry(string, float, float);
+    callback release-window(string);
+    callback split(int, int, int);
+    callback move-line(int, bool, int, float, float);
+    callback rename-grid(string);
+    callback resize-grid(int, int);
+    callback set-when-full(int);
+    callback add-rule(string);
+    callback set-rule(int, RuleView);
+    callback remove-rule(int);
+    callback merge();
+    callback remove-grid();
+
+    HorizontalLayout {
+        if root.left-panel: Rectangle {
+            width: 200px;
+            VerticalLayout {
+                padding: 10px;
+                spacing: 2px;
+                for name[i] in root.layouts: Row { text: name; chosen: i == root.active && !root.in-settings; clicked => { root.in-settings = false; root.open-layout(i); } }
+                Row { text: @tr("New layout"); shape: Shapes.plus; clicked => { root.in-settings = false; root.add-layout(); } }
+                Rectangle { height: 14px; }
+                Heading { text: @tr("Monitors shown"); }
+                for m in root.choices: CheckBox { property <bool> now: m.shown; changed now => { self.checked = self.now; } text: m.label; checked: m.shown; toggled => { root.show-monitor(m.name, self.checked); } }
+                Rectangle { vertical-stretch: 1; }
+                Row { text: root.paused ? @tr("Resume") : @tr("Pause"); shape: root.paused ? Shapes.play : Shapes.pause; clicked => { root.toggle-pause(); } }
+                Row { text: @tr("Settings"); shape: Shapes.cog; chosen: root.in-settings; clicked => { root.in-settings = !root.in-settings; } }
+            }
+            Rectangle { x: parent.width - 1px; width: 1px; background: Look.line; }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            HorizontalLayout {
+                padding: 8px;
+                spacing: 6px;
+                IconButton { shape: Shapes.left; label: root.left-panel ? @tr("Hide the left panel") : @tr("Show the left panel"); clicked => { root.fold(!root.left-panel, root.right-panel); } }
+                if !root.in-settings: LineEdit { property <string> now: root.layouts[root.active]; changed now => { self.text = self.now; } width: 190px; text: root.layouts[root.active]; accessible-label: @tr("Name of the layout"); accepted(t) => { root.rename-layout(t); } }
+                if !root.in-settings && root.layouts.length > 1: Button { text: @tr("Remove"); clicked => { root.remove-layout(); } }
+                Rectangle { horizontal-stretch: 1; }
+                IconButton { shape: Shapes.undo; label: @tr("Undo"); enabled: root.can-undo; clicked => { root.undo(); } }
+                if !root.in-settings: IconButton { shape: Shapes.right; label: root.right-panel ? @tr("Hide the right panel") : @tr("Show the right panel"); clicked => { root.fold(root.left-panel, !root.right-panel); } }
+            }
+            if root.in-settings: SettingsPage { view: root.settings; edit(v) => { root.edit-settings(v); } }
+            if !root.in-settings: Rectangle {
+                vertical-stretch: 1;
+                Picture {
+                    x: 20px;
+                    width: parent.width - 40px;
+                    monitors: root.monitors;
+                    cells: root.cells;
+                    lines: root.lines;
+                    aspect: root.aspect;
+                    add-grid(m) => { root.add-grid(m); }
+                    choose(g, r, c, s) => { root.choose(g, r, c, s); }
+                    carry(h, x, y) => { root.carry(h, x, y); }
+                    release-window(h) => { root.release-window(h); }
+                    split(g, r, c) => { root.split(g, r, c); }
+                    move-line(g, u, i, x, y) => { root.move-line(g, u, i, x, y); }
+                }
+            }
+            if !root.in-settings: HorizontalLayout {
+                padding: 14px;
+                Note { text: root.message != "" ? root.message : root.paused ? @tr("Paused: windows move freely.") : root.settings.shift-to-pin ? @tr("Hold Shift while you drag a window to drop it into a cell. Drag a line to resize cells; Shift and click to choose several.") : @tr("Drag a window onto a cell to keep it there. Drag a line to resize cells; Shift and click to choose several."); }
+            }
+        }
+        if root.right-panel && !root.in-settings: Rectangle {
+            width: 280px;
+            Rectangle { x: 0; width: 1px; background: Look.line; }
+            if root.grid.id == 0: VerticalLayout {
+                padding: 16px;
+                alignment: start;
+                Note { text: @tr("Click a monitor to give it a grid. The others are left alone."); }
+            }
+            if root.grid.id != 0: Inspector {
+                grid: root.grid;
+                rules: root.rules;
+                rename(t) => { root.rename-grid(t); }
+                resize(r, c) => { root.resize-grid(r, c); }
+                set-when-full(w) => { root.set-when-full(w); }
+                add-rule(a) => { root.add-rule(a); }
+                set-rule(i, r) => { root.set-rule(i, r); }
+                remove-rule(i) => { root.remove-rule(i); }
+                merge => { root.merge(); }
+                remove-grid => { root.remove-grid(); }
+            }
+        }
+    }
+}
+
+export component ReixaTray inherits SystemTrayIcon {
+    in property <[string]> layouts;
+    in property <int> active;
+    in property <bool> paused;
+    callback open-window();
+    callback toggle-pause();
+    callback open-layout(int);
+    callback quit();
+    icon: @image-url("../../../../assets/logo.svg");
+    title: "Reixa";
+    tooltip: root.paused ? @tr("Reixa (paused)") : "Reixa";
+    clicked => { root.open-window(); }
+    Menu {
+        MenuItem { title: @tr("Open Reixa"); activated => { root.open-window(); } }
+        MenuItem { title: root.paused ? @tr("Resume") : @tr("Pause"); activated => { root.toggle-pause(); } }
+        MenuSeparator { }
+        for name[i] in root.layouts: MenuItem { title: name; checkable: true; checked: i == root.active; activated => { root.open-layout(i); } }
+        MenuSeparator { }
+        MenuItem { title: @tr("Quit"); activated => { root.quit(); } }
+    }
+}

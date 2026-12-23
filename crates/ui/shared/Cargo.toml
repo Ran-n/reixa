@@ -1,0 +1,20 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/23 12:55:24.113079
+#+ Revised: 	2026/12/23 12:55:24.113079
+# ------------------------------------------------------------------------------
+
+[package]
+name = "reixa-ui-shared"
+version.workspace = true
+edition.workspace = true
+description = "reixa: every screen, compiled from Slint"
+authors.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+slint.workspace = true
+
+[build-dependencies]
+slint-build.workspace = true

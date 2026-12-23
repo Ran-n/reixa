@@ -1,0 +1,53 @@
+import { CheckBox, ComboBox, LineEdit, ScrollView } from "std-widgets.slint";
+import { Look } from "theme.slint";
+import { Heading, Note } from "parts.slint";
+
+export struct SettingsView {
+    theme: int, language: int, shift-to-pin: bool, start-with-windows: bool,
+    pause: string, next-layout: string, next-cell: string, problem: string,
+}
+
+component KeyRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> keys;
+    callback changed(string);
+    spacing: 12px;
+    Text { text: root.label; color: Look.ink; vertical-alignment: center; horizontal-stretch: 1; }
+    edit := LineEdit {
+        width: 170px;
+        text: root.keys;
+        accessible-label: root.label;
+        accepted(t) => { root.changed(t); }
+    }
+}
+
+export component SettingsPage inherits ScrollView {
+    in property <SettingsView> view;
+    callback edit(SettingsView);
+    property <SettingsView> next;
+    VerticalLayout {
+        alignment: start;
+        padding: 20px;
+        spacing: 12px;
+        width: min(600px, root.visible-width);
+        Heading { text: @tr("Settings"); font-size: 18px; }
+        CheckBox { text: @tr("Start with Windows"); checked: root.view.start-with-windows; toggled => { root.next = root.view; root.next.start-with-windows = self.checked; root.edit(root.next); } }
+        CheckBox { text: @tr("Hold Shift to drop a window into a grid"); checked: root.view.shift-to-pin; toggled => { root.next = root.view; root.next.shift-to-pin = self.checked; root.edit(root.next); } }
+        Note { text: @tr("Without Shift, every window you drop on a grid stays there."); }
+        HorizontalLayout {
+            spacing: 12px;
+            Text { text: @tr("Appearance"); color: Look.ink; vertical-alignment: center; horizontal-stretch: 1; }
+            ComboBox { width: 170px; model: [@tr("Like Windows"), @tr("Light"), @tr("Dark")]; current-index: root.view.theme; selected => { root.next = root.view; root.next.theme = self.current-index; root.edit(root.next); } }
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            Text { text: @tr("Language"); color: Look.ink; vertical-alignment: center; horizontal-stretch: 1; }
+            ComboBox { width: 170px; model: [@tr("Like Windows"), "English", "Galego"]; current-index: root.view.language; selected => { root.next = root.view; root.next.language = self.current-index; root.edit(root.next); } }
+        }
+        Heading { text: @tr("Keyboard shortcuts"); }
+        KeyRow { label: @tr("Pause or resume"); keys: root.view.pause; changed(t) => { root.next = root.view; root.next.pause = t; root.edit(root.next); } }
+        KeyRow { label: @tr("Next layout"); keys: root.view.next-layout; changed(t) => { root.next = root.view; root.next.next-layout = t; root.edit(root.next); } }
+        KeyRow { label: @tr("Move the active window to the next cell"); keys: root.view.next-cell; changed(t) => { root.next = root.view; root.next.next-cell = t; root.edit(root.next); } }
+        Note { text: root.view.problem != "" ? @tr("Not available, or used by another program: {}", root.view.problem) : @tr("Write it like Ctrl+Alt+P and press Enter. Leave it empty to turn it off."); }
+    }
+}

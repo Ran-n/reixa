@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:14.092936
-+ Revised: 	2026/12/23 12:45:14.092936
++ Revised: 	2026/12/23 13:01:56.601809
 */
 
 //! Other programs' windows: listing them and moving them.
@@ -11,8 +11,8 @@ use windows_sys::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUN
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GUI_INMOVESIZE, GUITHREADINFO, GW_OWNER, GWL_EXSTYLE, GWL_STYLE, GetGUIThreadInfo, GetWindow,
     GetWindowLongW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible, IsZoomed,
-    SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER, SetWindowPos, WS_CAPTION, WS_EX_TOOLWINDOW,
-    WS_THICKFRAME,
+    SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER, SetForegroundWindow, SetWindowPos, WS_CAPTION,
+    WS_EX_TOOLWINDOW, WS_THICKFRAME,
 };
 use windows_sys::core::BOOL;
 
@@ -127,4 +127,21 @@ pub fn place(handle: isize, to: Edges) {
     let flags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS;
     // SAFETY: a plain call on a handle; it fails harmlessly when the window is gone.
     unsafe { SetWindowPos(h, std::ptr::null_mut(), left, top, right - left, bottom - top, flags) };
+}
+
+/// Brings this program's visible window to the front, after the user asked for it.
+pub fn focus_own() {
+    unsafe extern "system" fn front(h: HWND, _: LPARAM) -> BOOL {
+        let mut pid = 0;
+        // SAFETY: queries on a handle, which fail harmlessly when it is gone.
+        unsafe { GetWindowThreadProcessId(h, &raw mut pid) };
+        if pid == std::process::id() && is_ordinary(h) {
+            // SAFETY: a plain call on a window of ours.
+            unsafe { SetForegroundWindow(h) };
+            return 0;
+        }
+        1
+    }
+    // SAFETY: the callback uses nothing but the handle it is given.
+    unsafe { EnumWindows(Some(front), 0) };
 }
