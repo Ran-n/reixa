@@ -1,0 +1,87 @@
+import { AboutSlint, Button, ScrollView } from "std-widgets.slint";
+import { Look } from "theme.slint";
+import { Heading, Note, Row, Shapes } from "parts.slint";
+import { StainedGlass } from "stained.slint";
+
+export struct LicenceView { name: string, used-by: string, text: string }
+
+export global About {
+    in property <string> version;
+    in property <bool> released;
+    // the page of the source code; empty while there is none
+    in property <string> source;
+    in property <string> licence;
+    in property <[LicenceView]> others;
+    in property <bool> moving: true;
+}
+
+component Link inherits Text {
+    in property <string> url;
+    color: Look.accent;
+    font-size: 13px;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { Platform.open-url(root.url); }
+    focus := FocusScope {
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " { Platform.open-url(root.url); return EventResult.accept; }
+            return EventResult.reject;
+        }
+    }
+    if area.has-hover || focus.has-focus: Rectangle { y: parent.height - 1px; height: 1px; background: Look.accent; }
+    area := TouchArea { mouse-cursor: pointer; clicked => { Platform.open-url(root.url); } }
+}
+
+export component AboutPanel inherits VerticalLayout {
+    in property <bool> licence-open;
+    callback read-licence();
+    alignment: start;
+    spacing: 6px;
+    padding: 24px;
+    HorizontalLayout { alignment: center; StainedGlass { moving: About.moving; } }
+    Rectangle { height: 6px; }
+    Text { text: "Reixa"; color: Look.ink; font-size: 26px; font-weight: 600; horizontal-alignment: center; }
+    Text { text: @tr("Your windows, where you left them"); color: Look.ink; horizontal-alignment: center; wrap: word-wrap; }
+    Note { text: (About.released ? @tr("Version {}", About.version) : @tr("Version {}, built from source", About.version)); horizontal-alignment: center; }
+    Rectangle { height: 10px; }
+    HorizontalLayout {
+        alignment: center;
+        spacing: 14px;
+        Image { source: Look.dark ? @image-url("../../../../assets/breren-logo-dark.svg") : @image-url("../../../../assets/breren-logo.svg"); width: 52px; height: 52px; accessible-role: image; accessible-label: "Breren"; }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            Text { text: @tr("Made by {}", "Ran#"); color: Look.ink; }
+            HorizontalLayout { alignment: start; spacing: 12px; Link { text: "Breren"; url: "https://breren.com"; } Link { text: @tr("Write to me"); url: "mailto:ran.hash@proton.me"; } }
+        }
+    }
+    Rectangle { height: 10px; }
+    HorizontalLayout { alignment: center; Button { text: root.licence-open ? @tr("Close the licence") : @tr("Read the licence"); clicked => { root.read-licence(); } } }
+    Note { text: "PayBack License (PBL) 2.0"; horizontal-alignment: center; }
+    if About.source != "": HorizontalLayout {
+        alignment: center;
+        spacing: 14px;
+        Link { text: @tr("Source code"); url: About.source; }
+        Link { text: @tr("What's new"); url: About.source + "/releases"; }
+        Link { text: @tr("Report a problem"); url: About.source + "/issues"; }
+    }
+}
+
+// The app's own licence, with those of the libraries under it.
+export component LicencePage inherits VerticalLayout {
+    property <int> open: -1;
+    alignment: start;
+    padding: 20px;
+    spacing: 12px;
+    Heading { text: "PayBack License (PBL) 2.0"; font-size: 18px; }
+    Note { text: About.licence; }
+    Heading { text: @tr("Third-party licences"); }
+    HorizontalLayout { alignment: start; AboutSlint { width: 180px; height: 90px; } }
+    VerticalLayout {
+        for l[i] in About.others: VerticalLayout {
+            spacing: 6px;
+            Row { text: l.name + " · " + l.used-by; shape: root.open == i ? Shapes.up : Shapes.down; clicked => { root.open = root.open == i ? -1 : i; } }
+            if root.open == i: Note { text: l.used-by + "\n\n" + l.text; }
+        }
+    }
+}

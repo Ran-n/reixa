@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:55:21.646872
-+ Revised: 	2026/12/23 13:01:50.595203
++ Revised: 	2026/12/23 18:39:20.892128
 */
 
 //! Reixa keeps windows in grids. It lives in the tray; its window opens only when asked for.
@@ -19,6 +19,7 @@ use reixa_windows::autostart;
 use reixa_windows::instance::{Instance, Show};
 use slint::ComponentHandle as _;
 
+use reixa::about;
 use reixa::actions::{self, Desk};
 use reixa::keeper::{Keeper, Snapshot, Undo};
 use reixa::view::{self, Chosen};
@@ -53,6 +54,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     })?;
     let desk = Rc::new(Desk { keeper, now: RefCell::default(), chosen: RefCell::new(Chosen::default()) });
     actions::connect(&window, &desk);
+    about::fill(&window);
     connect_tray(&tray, &window, &desk);
     if !hidden || first_time {
         window.show()?;
@@ -68,6 +70,13 @@ fn main() -> Result<(), Box<dyn Error>> {
 fn connect_tray(tray: &ReixaTray, window: &ReixaWindow, desk: &Rc<Desk>) {
     let w = window.as_weak();
     tray.on_open_window(move || bring_up(&w));
+    let w = window.as_weak();
+    tray.on_open_about(move || {
+        if let Some(window) = w.upgrade() {
+            window.set_in_settings(true);
+        }
+        bring_up(&w);
+    });
     let d = Rc::clone(desk);
     tray.on_toggle_pause(move || d.keeper.toggle_pause());
     let d = Rc::clone(desk);
@@ -77,6 +86,7 @@ fn connect_tray(tray: &ReixaTray, window: &ReixaWindow, desk: &Rc<Desk>) {
 
 fn bring_up(window: &slint::Weak<ReixaWindow>) {
     let Some(window) = window.upgrade() else { return };
+    about::follow_windows(&window);
     let _ = window.show();
     window.window().set_minimized(false);
     reixa_windows::windows::focus_own();

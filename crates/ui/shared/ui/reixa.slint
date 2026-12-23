@@ -1,12 +1,13 @@
-import { Button, CheckBox, Palette } from "std-widgets.slint";
+import { Button, Palette } from "std-widgets.slint";
 import { Look } from "theme.slint";
 import { Focus, Heading, IconButton, NameBox, Note, Row, Shapes } from "parts.slint";
 import { CellView, LineView, MonitorView, Picture } from "picture.slint";
 import { GridView, Inspector, RuleView } from "inspector.slint";
 import { SettingsPage, SettingsView } from "settings.slint";
-export { Look, CellView, LineView, MonitorView, GridView, RuleView, SettingsView }
-
-export struct MonitorChoice { name: string, label: string, shown: bool }
+import { MonitorChoice, MonitorMap } from "monitors.slint";
+import { About, LicenceView } from "about.slint";
+import { StainedGlass } from "stained.slint";
+export { About, LicenceView, MonitorChoice, Look, CellView, LineView, MonitorView, GridView, RuleView, SettingsView }
 
 export component ReixaWindow inherits Window {
     title: "Reixa";
@@ -35,6 +36,7 @@ export component ReixaWindow inherits Window {
     in property <[string]> layouts;
     in property <int> active;
     in property <[MonitorChoice]> choices;
+    in property <float> desk-aspect: 1;
     in property <[MonitorView]> monitors;
     in property <[CellView]> cells;
     in property <[LineView]> lines;
@@ -91,11 +93,11 @@ export component ReixaWindow inherits Window {
             VerticalLayout {
                 padding: 10px;
                 spacing: 2px;
+                VerticalLayout { padding: 4px; padding-left: 10px; Heading { text: @tr("Layouts"); } }
                 for name[i] in root.layouts: Row { text: name; chosen: i == root.active && !root.in-settings; clicked => { root.in-settings = false; root.open-layout(i); } }
                 Row { text: @tr("New layout"); shape: Shapes.plus; clicked => { root.in-settings = false; root.add-layout(); } }
                 Rectangle { height: 14px; }
-                Heading { text: @tr("Monitors shown"); }
-                for m in root.choices: CheckBox { property <bool> now: m.shown; changed now => { self.checked = self.now; } text: m.label; checked: m.shown; toggled => { root.show-monitor(m.name, self.checked); } }
+                if root.choices.length > 1 && !root.in-settings: MonitorMap { choices: root.choices; aspect: root.desk-aspect; show(m, on) => { root.show-monitor(m, on); } }
                 Rectangle { vertical-stretch: 1; }
                 Row { text: root.paused ? @tr("Resume") : @tr("Pause"); shape: root.paused ? Shapes.play : Shapes.pause; clicked => { root.toggle-pause(); } }
                 Row { text: @tr("Settings"); shape: Shapes.cog; chosen: root.in-settings; clicked => { root.in-settings = !root.in-settings; } }
@@ -144,6 +146,8 @@ export component ReixaWindow inherits Window {
             if root.grid.id == 0: VerticalLayout {
                 padding: 16px;
                 alignment: start;
+                spacing: 16px;
+                if root.cells.length == 0: HorizontalLayout { alignment: center; StainedGlass { width: 128px; moving: About.moving; } }
                 Note { text: @tr("Click a monitor to give it a grid. The others are left alone."); }
             }
             if root.grid.id != 0: Inspector {
@@ -174,6 +178,7 @@ export component ReixaTray inherits SystemTrayIcon {
     in property <int> active;
     in property <bool> paused;
     callback open-window();
+    callback open-about();
     callback toggle-pause();
     callback open-layout(int);
     callback quit();
@@ -187,6 +192,7 @@ export component ReixaTray inherits SystemTrayIcon {
         MenuSeparator { }
         for name[i] in root.layouts: MenuItem { title: name; checkable: true; checked: i == root.active; activated => { root.open-layout(i); } }
         MenuSeparator { }
+        MenuItem { title: @tr("About Reixa"); activated => { root.open-about(); } }
         MenuItem { title: @tr("Quit"); activated => { root.quit(); } }
     }
 }

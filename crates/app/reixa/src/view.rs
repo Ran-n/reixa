@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:55:22.022152
-+ Revised: 	2026/12/23 17:29:39.396673
++ Revised: 	2026/12/23 18:39:21.308593
 */
 
 //! Turns what the keeper knows into what the window draws.
@@ -89,11 +89,7 @@ fn draw_picture(window: &ReixaWindow, s: &Snapshot, chosen: Chosen) {
     let shown = shown(s);
     let frame = Frame::around(&shown);
     window.set_aspect(frame.0.width() as f32 / frame.0.height() as f32);
-    window.set_choices(list(s.monitors.iter().enumerate().map(|(i, m)| MonitorChoice {
-        name: m.name.as_str().into(),
-        label: label(i, m),
-        shown: !layout.hidden_monitors.contains(&m.name),
-    })));
+    draw_map(window, s, &layout.hidden_monitors);
     let labels: Vec<SharedString> = s.monitors.iter().enumerate().map(|(i, m)| label(i, m)).collect();
     if !slint::Model::iter(&window.get_monitor_labels()).eq(labels.iter().cloned()) {
         window.set_monitor_labels(list(labels));
@@ -109,6 +105,22 @@ fn draw_picture(window: &ReixaWindow, s: &Snapshot, chosen: Chosen) {
     window.set_cells(list(cells.map(|c| cell_view(s, frame, (*c, chosen)))));
     let lines = layout.grids.iter().filter(|g| visible(g.id)).flat_map(|g| lines(g, s, frame));
     window.set_lines(list(lines));
+}
+
+/// Every monitor where it stands, also the ones the layout leaves alone.
+fn draw_map(window: &ReixaWindow, s: &Snapshot, hidden: &[String]) {
+    let desk = Frame::around(&s.monitors.iter().collect::<Vec<_>>());
+    window.set_desk_aspect(desk.0.width() as f32 / desk.0.height() as f32);
+    let choices = s.monitors.iter().enumerate().map(|(i, m)| {
+        let (x, y, w, h) = desk.share(Rect::new(m.bounds.0, m.bounds.1, m.bounds.2, m.bounds.3));
+        let shown = !hidden.contains(&m.name);
+        MonitorChoice { name: m.name.as_str().into(), label: label(i, m), number: i as i32 + 1, shown, x, y, w, h }
+    });
+    let choices: Vec<MonitorChoice> = choices.collect();
+    // only when they change, so the one under the pointer stays the same
+    if !slint::Model::iter(&window.get_choices()).eq(choices.iter().cloned()) {
+        window.set_choices(list(choices));
+    }
 }
 
 fn cell_view(s: &Snapshot, frame: Frame, ((grid, cell, rect), chosen): ((u32, Cell, Rect), Chosen)) -> CellView {

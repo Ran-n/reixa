@@ -4,6 +4,9 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+msgid "About Reixa"
+msgstr "Acerca de Reixa"
+
 msgid "Add a column"
 msgstr "Engadir unha columna"
 
@@ -33,6 +36,12 @@ msgstr "Preme nunha cela para escoller a súa xanela. Ou, na túa pantalla, mant
 
 msgid "Click a monitor to give it a grid. The others are left alone."
 msgstr "Preme nunha pantalla para poñerlle unha reixa. As demais non se tocan."
+
+msgid "Click one to use it or leave it alone."
+msgstr "Preme nunha para usala ou deixala á parte."
+
+msgid "Close the licence"
+msgstr "Pechar a licenza"
 
 msgid "Columns"
 msgstr "Columnas"
@@ -64,8 +73,14 @@ msgstr "Atallos de teclado"
 msgid "Language"
 msgstr "Lingua"
 
+msgid "Layouts"
+msgstr "Disposicións"
+
 msgid "Leave the window alone"
 msgstr "Deixar a xanela onde está"
+
+msgid "Left alone: click to use it"
+msgstr "Á parte: preme para usala"
 
 msgid "Light"
 msgstr "Clara"
@@ -73,11 +88,14 @@ msgstr "Clara"
 msgid "Like Windows"
 msgstr "Coma Windows"
 
+msgid "Made by {}"
+msgstr "Feito por {}"
+
 msgid "Merge the chosen cells"
 msgstr "Unir as celas escollidas"
 
-msgid "Monitors shown"
-msgstr "Pantallas á vista"
+msgid "Monitors in this layout"
+msgstr "Pantallas desta disposición"
 
 msgid "More options"
 msgstr "Máis opcións"
@@ -127,6 +145,9 @@ msgstr "Programa, por exemplo alacritty"
 msgid "Quit"
 msgstr "Saír"
 
+msgid "Read the licence"
+msgstr "Ler a licenza"
+
 msgid "Reixa (paused)"
 msgstr "Reixa (en pausa)"
 
@@ -138,6 +159,9 @@ msgstr "Quitar a reixa"
 
 msgid "Remove this rule"
 msgstr "Quitar esta regra"
+
+msgid "Report a problem"
+msgstr "Avisar dun problema"
 
 msgid "Resume"
 msgstr "Continuar"
@@ -160,6 +184,9 @@ msgstr "Amosar o panel esquerdo"
 msgid "Show the right panel"
 msgstr "Amosar o panel dereito"
 
+msgid "Source code"
+msgstr "Código fonte"
+
 msgid "Split this cell"
 msgstr "Dividir esta cela"
 
@@ -169,8 +196,23 @@ msgstr "Poñela enriba da última cela"
 msgid "Start with Windows"
 msgstr "Iniciar con Windows"
 
+msgid "Third-party licences"
+msgstr "Licenzas de terceiros"
+
 msgid "Undo"
 msgstr "Desfacer"
+
+msgid "Used: click to leave it alone"
+msgstr "En uso: preme para deixala á parte"
+
+msgid "Version {}"
+msgstr "Versión {}"
+
+msgid "Version {}, built from source"
+msgstr "Versión {}, compilada do código fonte"
+
+msgid "What's new"
+msgstr "Novidades"
 
 msgid "When the grid is full"
 msgstr "Cando a reixa estea chea"
@@ -186,3 +228,9 @@ msgstr "Palabras do título"
 
 msgid "Write it like Ctrl+Alt+P and press Enter. Leave it empty to turn it off."
 msgstr "Escríbeo coma Ctrl+Alt+P e preme Intro. Déixao baleiro para desactivalo."
+
+msgid "Write to me"
+msgstr "Escríbeme"
+
+msgid "Your windows, where you left them"
+msgstr "As túas xanelas, onde as deixaches"

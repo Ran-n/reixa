@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:52.500487
-+ Revised: 	2026/12/23 12:45:59.724452
++ Revised: 	2026/12/23 18:12:32.218983
 -->
 
 # Contributing
@@ -55,7 +55,9 @@ Open an issue and include:
 3. Make your change, with tests for what it touches; a bug fix starts with a test that fails without it
 4. Run `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace`
 5. Commit following the style below
-6. Open a pull request against `main` and describe *why* the change is needed
+6. After changing a dependency, refresh the licences the app shows:
+   `cargo about generate -c packaging/licences/about.toml -m crates/app/reixa/Cargo.toml packaging/licences/third-party.hbs -o packaging/licences/third-party.txt`
+7. Open a pull request against `main` and describe *why* the change is needed
 
 One concern per PR — do not bundle unrelated changes.
 

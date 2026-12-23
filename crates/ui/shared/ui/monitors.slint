@@ -1,0 +1,68 @@
+import { Look } from "theme.slint";
+import { Focus, Heading, Note } from "parts.slint";
+
+// x, y, w and h are shares of the desktop.
+export struct MonitorChoice { name: string, label: string, number: int, shown: bool, x: float, y: float, w: float, h: float }
+
+// Every monitor where it stands on the desk; a click takes it into the layout or leaves it alone.
+export component MonitorMap inherits VerticalLayout {
+    in property <[MonitorChoice]> choices;
+    // width over height of the whole desktop
+    in property <float> aspect: 1;
+    callback show(string, bool);
+    property <int> over: -1;
+    property <length> map-width: min(168px, 150px * root.aspect);
+    alignment: start;
+    vertical-stretch: 0;
+    padding-left: 10px;
+    spacing: 8px;
+    Heading { text: @tr("Monitors in this layout"); }
+    HorizontalLayout {
+        alignment: start;
+        Rectangle {
+            width: root.map-width;
+            height: root.map-width / max(root.aspect, 0.1);
+            for m[i] in root.choices: tile := Rectangle {
+                x: m.x * parent.width + 1px;
+                y: m.y * parent.height + 1px;
+                width: m.w * parent.width - 2px;
+                height: m.h * parent.height - 2px;
+                border-radius: 3px;
+                border-width: focus.has-focus ? 2px : 1px;
+                border-color: m.shown || focus.has-focus ? Look.accent : Look.monitor-line;
+                background: m.shown ? (area.has-hover ? Look.chosen : Look.cell) : (area.has-hover ? Look.hover : transparent);
+                accessible-role: checkbox;
+                accessible-label: m.label;
+                accessible-checkable: true;
+                accessible-checked: m.shown;
+                accessible-action-default => { root.show(m.name, !m.shown); }
+                focus := FocusScope {
+                    key-pressed(e) => {
+                        if e.text == " " || e.text == Key.Return { root.show(m.name, !m.shown); return EventResult.accept; }
+                        return EventResult.reject;
+                    }
+                }
+                area := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { Focus.away(); root.show(m.name, !m.shown); }
+                    changed has-hover => { if self.has-hover { root.over = i; } else if root.over == i { root.over = -1; } }
+                }
+                Text {
+                    text: m.number;
+                    color: m.shown ? Look.ink : Look.soft;
+                    font-size: 13px;
+                    font-weight: m.shown ? 600 : 400;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+    Note {
+        // two lines always, so nothing below jumps
+        min-height: 36px;
+        font-size: 12px;
+        text: root.over < 0 || root.over >= root.choices.length ? @tr("Click one to use it or leave it alone.")
+            : root.choices[root.over].label + "\n" + (root.choices[root.over].shown ? @tr("Used: click to leave it alone") : @tr("Left alone: click to use it"));
+    }
+}

@@ -1,6 +1,7 @@
 import { CheckBox, ComboBox, ScrollView } from "std-widgets.slint";
 import { Look } from "theme.slint";
 import { Heading, NameBox, Note } from "parts.slint";
+import { AboutPanel, LicencePage } from "about.slint";
 
 export struct SettingsView {
     theme: int, language: int, drag-key: int, start-with-windows: bool,
@@ -21,36 +22,57 @@ component KeyRow inherits HorizontalLayout {
     }
 }
 
-export component SettingsPage inherits ScrollView {
+component SettingsForm inherits VerticalLayout {
     in property <SettingsView> view;
     callback edit(SettingsView);
     property <SettingsView> next;
-    VerticalLayout {
-        alignment: start;
-        padding: 20px;
+    alignment: start;
+    padding: 20px;
+    spacing: 12px;
+    Heading { text: @tr("Settings"); font-size: 18px; }
+    CheckBox { text: @tr("Start with Windows"); checked: root.view.start-with-windows; toggled => { root.next = root.view; root.next.start-with-windows = self.checked; root.edit(root.next); } }
+    HorizontalLayout {
         spacing: 12px;
-        width: min(600px, root.visible-width);
-        Heading { text: @tr("Settings"); font-size: 18px; }
-        CheckBox { text: @tr("Start with Windows"); checked: root.view.start-with-windows; toggled => { root.next = root.view; root.next.start-with-windows = self.checked; root.edit(root.next); } }
-        HorizontalLayout {
-            spacing: 12px;
-            Text { text: @tr("Key that shows the cells while you drag a window"); color: Look.ink; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
-            ComboBox { width: 170px; model: ["Shift", "Ctrl", "Alt", @tr("None: always")]; current-index: root.view.drag-key; selected => { root.next = root.view; root.next.drag-key = self.current-index; root.edit(root.next); } }
+        Text { text: @tr("Key that shows the cells while you drag a window"); color: Look.ink; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
+        ComboBox { width: 170px; model: ["Shift", "Ctrl", "Alt", @tr("None: always")]; current-index: root.view.drag-key; selected => { root.next = root.view; root.next.drag-key = self.current-index; root.edit(root.next); } }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        Text { text: @tr("Appearance"); color: Look.ink; vertical-alignment: center; horizontal-stretch: 1; }
+        ComboBox { width: 170px; model: [@tr("Like Windows"), @tr("Light"), @tr("Dark")]; current-index: root.view.theme; selected => { root.next = root.view; root.next.theme = self.current-index; root.edit(root.next); } }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        Text { text: @tr("Language"); color: Look.ink; vertical-alignment: center; horizontal-stretch: 1; }
+        ComboBox { width: 170px; model: [@tr("Like Windows"), "English", "Galego"]; current-index: root.view.language; selected => { root.next = root.view; root.next.language = self.current-index; root.edit(root.next); } }
+    }
+    Heading { text: @tr("Keyboard shortcuts"); }
+    KeyRow { label: @tr("Pause or resume"); keys: root.view.pause; changed(t) => { root.next = root.view; root.next.pause = t; root.edit(root.next); } }
+    KeyRow { label: @tr("Next layout"); keys: root.view.next-layout; changed(t) => { root.next = root.view; root.next.next-layout = t; root.edit(root.next); } }
+    KeyRow { label: @tr("Move the active window to the next cell"); keys: root.view.next-cell; changed(t) => { root.next = root.view; root.next.next-cell = t; root.edit(root.next); } }
+    Note { text: root.view.problem != "" ? @tr("Not available, or used by another program: {}", root.view.problem) : @tr("Write it like Ctrl+Alt+P and press Enter. Leave it empty to turn it off."); }
+}
+
+// The settings with About beside them, or under them where there is no room.
+export component SettingsPage inherits HorizontalLayout {
+    in property <SettingsView> view;
+    callback edit(SettingsView);
+    property <bool> licence-open;
+    property <bool> wide: self.width >= 800px;
+    scroll := ScrollView {
+        horizontal-stretch: 1;
+        content-width: self.visible-width;
+        VerticalLayout {
+            alignment: start;
+            width: min(600px, scroll.visible-width);
+            if !root.licence-open: SettingsForm { view: root.view; edit(v) => { root.edit(v); } }
+            if root.licence-open: LicencePage { }
+            if !root.wide: AboutPanel { licence-open: root.licence-open; read-licence => { root.licence-open = !root.licence-open; scroll.content-y = 0; } }
         }
-        HorizontalLayout {
-            spacing: 12px;
-            Text { text: @tr("Appearance"); color: Look.ink; vertical-alignment: center; horizontal-stretch: 1; }
-            ComboBox { width: 170px; model: [@tr("Like Windows"), @tr("Light"), @tr("Dark")]; current-index: root.view.theme; selected => { root.next = root.view; root.next.theme = self.current-index; root.edit(root.next); } }
-        }
-        HorizontalLayout {
-            spacing: 12px;
-            Text { text: @tr("Language"); color: Look.ink; vertical-alignment: center; horizontal-stretch: 1; }
-            ComboBox { width: 170px; model: [@tr("Like Windows"), "English", "Galego"]; current-index: root.view.language; selected => { root.next = root.view; root.next.language = self.current-index; root.edit(root.next); } }
-        }
-        Heading { text: @tr("Keyboard shortcuts"); }
-        KeyRow { label: @tr("Pause or resume"); keys: root.view.pause; changed(t) => { root.next = root.view; root.next.pause = t; root.edit(root.next); } }
-        KeyRow { label: @tr("Next layout"); keys: root.view.next-layout; changed(t) => { root.next = root.view; root.next.next-layout = t; root.edit(root.next); } }
-        KeyRow { label: @tr("Move the active window to the next cell"); keys: root.view.next-cell; changed(t) => { root.next = root.view; root.next.next-cell = t; root.edit(root.next); } }
-        Note { text: root.view.problem != "" ? @tr("Not available, or used by another program: {}", root.view.problem) : @tr("Write it like Ctrl+Alt+P and press Enter. Leave it empty to turn it off."); }
+    }
+    if root.wide: Rectangle {
+        width: 340px;
+        Rectangle { x: 0; width: 1px; background: Look.line; }
+        AboutPanel { licence-open: root.licence-open; read-licence => { root.licence-open = !root.licence-open; scroll.content-y = 0; } }
     }
 }

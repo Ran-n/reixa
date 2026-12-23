@@ -1,0 +1,111 @@
+import { Look } from "theme.slint";
+
+// The logo as a passing day, the same drawing and timing as assets/logo-animated.svg. Everything is worked out from
+// `day`, 0 to 1 from one midday to the next.
+
+global Sky {
+    // How far `at` is between two moments, from 0 to 1.
+    public pure function between(at: float, from: float, to: float) -> float {
+        return clamp((at - from) / (to - from), 0, 1);
+    }
+    public pure function eased(at: float, from: float, to: float) -> float {
+        return self.between(at, from, to) * self.between(at, from, to) * (3 - 2 * self.between(at, from, to));
+    }
+    // The sun's angle on its arc: 0 at midday, out of sight at 76.
+    public pure function angle(day: float) -> angle {
+        return day < 0.405 ? 76deg * pow(self.between(day, 0.08, 0.4), 1.6) : -76deg * pow(1 - self.between(day, 0.58, 0.92), 1.6);
+    }
+    // 0 while the sun is high, 1 while it is low.
+    public pure function low(day: float) -> float {
+        return self.eased(day, 0.12, 0.3) - self.eased(day, 0.68, 0.86);
+    }
+    public pure function glow(day: float) -> float {
+        return 1 - 0.4 * self.eased(day, 0.12, 0.3) - 0.6 * self.eased(day, 0.3, 0.39) + 0.6 * self.eased(day, 0.6, 0.7) + 0.4 * self.eased(day, 0.7, 0.86);
+    }
+    public pure function night(day: float) -> float {
+        return self.eased(day, 0.28, 0.39) - self.eased(day, 0.6, 0.7);
+    }
+    public pure function dusk(day: float) -> float {
+        return 0.6 * self.eased(day, 0.12, 0.28) + 0.08 * self.eased(day, 0.28, 0.39) - 0.18 * self.eased(day, 0.6, 0.7) - 0.5 * self.eased(day, 0.7, 0.86);
+    }
+    // How far a pane is out of its place: 0 in it, 1 out of sight.
+    public pure function away(day: float) -> float {
+        return day < 0.465 ? pow(self.between(day, 0.4, 0.44), 2.5) : pow(1 - self.between(day, 0.49, 0.57), 4);
+    }
+}
+
+component Pane inherits Rectangle {
+    in property <float> day;
+    in property <length> unit;
+    // on the 512 square
+    in property <float> left;
+    in property <float> top;
+    in property <float> wide;
+    in property <float> high;
+    in property <float> out-x;
+    in property <float> out-y;
+    in property <float> late;
+    in property <color> glass;
+    in property <color> lit;
+    in property <color> evening;
+    in property <color> noon;
+    in property <color> sunset;
+    property <float> away: Sky.away(root.day - root.late);
+    property <length> sun-x: (256 + 510 * sin(Sky.angle(root.day)) - root.left) * root.unit;
+    property <length> sun-y: (760 - 510 * cos(Sky.angle(root.day)) - root.top) * root.unit;
+    x: (root.left + root.out-x * root.away) * root.unit;
+    y: (root.top + root.out-y * root.away) * root.unit;
+    width: root.wide * root.unit;
+    height: root.high * root.unit;
+    // mixed into the glass, not laid over it, or its daylight colour shows as a line around the pane at night
+    background: #0b0f3a.mix(root.evening, Sky.night(root.day)).mix(root.glass, Sky.dusk(root.day));
+    clip: true;
+    Rectangle {
+        width: 800 * root.unit;
+        height: self.width;
+        x: root.sun-x - self.width / 2;
+        y: root.sun-y - self.height / 2;
+        opacity: Sky.glow(root.day);
+        background: @radial-gradient(circle, root.lit 29.7%, root.lit.transparentize(1) 70.7%);
+    }
+    Rectangle {
+        width: 372 * root.unit;
+        height: self.width;
+        border-radius: self.width / 2;
+        x: root.sun-x - self.width / 2;
+        y: root.sun-y - self.height / 2;
+        background: root.sunset.mix(root.noon, Sky.low(root.day));
+        border-width: 14 * root.unit;
+        border-color: #1b1326;
+    }
+}
+
+export component StainedGlass inherits Rectangle {
+    // Off for people who turned animations off in Windows: midday, still.
+    in property <bool> moving: true;
+    // what is behind it, for the corners
+    in property <color> behind: Look.back;
+    property <duration> started;
+    property <float> day: root.moving ? mod((animation-tick() - root.started) / 1ms, 12000) / 12000 : 0;
+    property <length> unit: self.width / 512;
+    init => { self.started = animation-tick(); }
+    width: 176px;
+    height: self.width;
+    background: #1b1326;
+    clip: true;
+    accessible-role: image;
+    accessible-label: "Reixa";
+    Pane { day: root.day; unit: root.unit; left: 0; top: 0; wide: 176; high: 300; out-x: -180; late: 0; glass: #ff5a4d; lit: #ffab6e; evening: #e02a1e; noon: #fff6b0; sunset: #ff9a5c; }
+    Pane { day: root.day; unit: root.unit; left: 194; top: 0; wide: 318; high: 176; out-y: -180; late: 0.01; glass: #ff9a35; lit: #ffdc5c; evening: #f0501e; noon: #fffce0; sunset: #ffc070; }
+    Pane { day: root.day; unit: root.unit; left: 408; top: 194; wide: 104; high: 318; out-x: 108; late: 0.02; glass: #e0356b; lit: #ff86a0; evening: #c01850; noon: #ffc02e; sunset: #ff5a30; }
+    Pane { day: root.day; unit: root.unit; left: 194; top: 194; wide: 196; high: 318; out-y: 322; late: 0.03; glass: #145a91; lit: #3fb2f5; evening: #5a2a8c; noon: #ffe52e; sunset: #ff7a2a; }
+    Pane { day: root.day; unit: root.unit; left: 0; top: 318; wide: 176; high: 194; out-x: -180; late: 0.04; glass: #1f9bc4; lit: #7be6f5; evening: #7a4a9c; noon: #ffe52e; sunset: #ff7a2a; }
+    // the corners, painted over instead of clipped: not every renderer clips round ones
+    Path {
+        viewbox-width: 512;
+        viewbox-height: 512;
+        fill: root.behind;
+        fill-rule: evenodd;
+        commands: "M-4 -4 H516 V516 H-4 Z M102 0 H410 A102 102 0 0 1 512 102 V410 A102 102 0 0 1 410 512 H102 A102 102 0 0 1 0 410 V102 A102 102 0 0 1 102 0 Z";
+    }
+}

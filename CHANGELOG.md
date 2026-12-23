@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:15.000557
-+ Revised: 	2026/12/23 17:55:23.969332
++ Revised: 	2026/12/23 18:39:20.048694
 -->
 
 # Changelog
@@ -31,3 +31,8 @@ follow [Semantic Versioning](https://semver.org/).
 - Added the logo: a stained glass window whose uneven panes share one sun.
 - Added an animated logo in which a day passes: a bright midday, sunset, a night in which the panes slide away and back,
   and sunrise; still for readers who ask for less motion.
+- Added an About section beside the settings, also reachable from the tray: the living logo, version, author, Breren and
+  the licence, with those of every library in the same place.
+- Added the living logo to a layout that has no grid yet. It stays still when animations are off in Windows.
+- Changed the list of monitors into a small map: each stands where it does on the desk, and a click uses it or leaves it
+  alone.
