@@ -1,26 +1,54 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:10:15.817131
-+ Revised: 	2026/12/23 17:10:15.817131
++ Revised: 	2026/12/23 17:54:51.196181
 -->
 
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="256" height="256">
 <style>
-.sun { animation: sun 9s infinite }
-.pane { animation: pane 9s infinite }
+.pane { animation: pane 12s infinite }
+.sun { transform-origin: 256px 760px; animation: sun 12s infinite }
+.disc { animation: disc 12s infinite }
+.glow { animation: glow 12s infinite }
+.sky { animation: sky 12s infinite }
 @keyframes sun {
-  0%, 30% { transform: none; animation-timing-function: cubic-bezier(.5, 0, .8, .4) }
-  42%, 74% { transform: translateY(480px); animation-timing-function: cubic-bezier(.15, .7, .3, 1) }
-  92%, 100% { transform: none }
+  0%, 8% { transform: rotate(0deg); animation-timing-function: cubic-bezier(.45, 0, .75, .6) }
+  40% { transform: rotate(76deg); animation-timing-function: step-end }
+  41%, 58% { transform: rotate(-76deg); animation-timing-function: cubic-bezier(.25, .4, .55, 1) }
+  92%, 100% { transform: rotate(0deg) }
+}
+@keyframes disc {
+  0%, 12% { fill: var(--noon) }
+  30%, 68% { fill: var(--low) }
+  86%, 100% { fill: var(--noon) }
+}
+@keyframes glow {
+  0%, 12% { opacity: 1 }
+  30% { opacity: .6 }
+  39%, 60% { opacity: 0 }
+  70% { opacity: .6 }
+  86%, 100% { opacity: 1 }
+}
+@keyframes sky {
+  0%, 12% { fill: var(--dusk); opacity: 0 }
+  28% { fill: var(--dusk); opacity: .6 }
+  39%, 60% { fill: #0b0f3a; opacity: .68 }
+  70% { fill: var(--dusk); opacity: .5 }
+  86%, 100% { fill: var(--dusk); opacity: 0 }
 }
 @keyframes pane {
-  0%, 42% { transform: none; animation-timing-function: cubic-bezier(.6, 0, .9, .5) }
-  47%, 58% { transform: translate(var(--x, 0), var(--y, 0)); animation-timing-function: cubic-bezier(.1, .8, .2, 1) }
-  66%, 100% { transform: none }
+  0%, 40% { transform: none; animation-timing-function: cubic-bezier(.6, 0, .9, .5) }
+  44%, 49% { transform: translate(var(--x, 0), var(--y, 0)); animation-timing-function: cubic-bezier(.1, .8, .2, 1) }
+  57%, 100% { transform: none }
 }
-@media (prefers-reduced-motion: reduce) { .sun, .pane { animation: none } }
+@media (prefers-reduced-motion: reduce) { .pane, .sun, .disc, .glow, .sky { animation: none } }
 </style>
 <defs>
+<radialGradient id="light0"><stop offset=".42" stop-color="#ffab6e"/><stop offset="1" stop-color="#ffab6e" stop-opacity="0"/></radialGradient>
+<radialGradient id="light1"><stop offset=".42" stop-color="#ffdc5c"/><stop offset="1" stop-color="#ffdc5c" stop-opacity="0"/></radialGradient>
+<radialGradient id="light2"><stop offset=".42" stop-color="#3fb2f5"/><stop offset="1" stop-color="#3fb2f5" stop-opacity="0"/></radialGradient>
+<radialGradient id="light3"><stop offset=".42" stop-color="#ff86a0"/><stop offset="1" stop-color="#ff86a0" stop-opacity="0"/></radialGradient>
+<radialGradient id="light4"><stop offset=".42" stop-color="#7be6f5"/><stop offset="1" stop-color="#7be6f5" stop-opacity="0"/></radialGradient>
 <clipPath id="edge"><rect width="512" height="512" rx="102"/></clipPath>
 <clipPath id="pane0"><rect width="176" height="300"/></clipPath>
 <clipPath id="pane1"><rect x="194" width="318" height="176"/></clipPath>
@@ -30,11 +58,11 @@
 </defs>
 <g clip-path="url(#edge)">
 <rect width="512" height="512" fill="#1b1326"/>
-<g class="pane" clip-path="url(#pane0)" style="--x: -180px"><rect width="512" height="512" fill="#ff5a4d"/><circle class="sun" cx="256" cy="250" r="182" fill="#ffe58a"/></g>
-<g class="pane" clip-path="url(#pane1)" style="--y: -180px; animation-delay: .12s"><rect width="512" height="512" fill="#ff9a35"/><circle class="sun" cx="256" cy="250" r="182" fill="#fff0b0"/></g>
-<g class="pane" clip-path="url(#pane3)" style="--x: 108px; animation-delay: .24s"><rect width="512" height="512" fill="#e0356b"/><circle class="sun" cx="256" cy="250" r="182" fill="#ff9a35"/></g>
-<g class="pane" clip-path="url(#pane2)" style="--y: 322px; animation-delay: .36s"><rect width="512" height="512" fill="#145a91"/><circle class="sun" cx="256" cy="250" r="182" fill="#ffc94a"/></g>
-<g class="pane" clip-path="url(#pane4)" style="--x: -180px; animation-delay: .48s"><rect width="512" height="512" fill="#1f9bc4"/><circle class="sun" cx="256" cy="250" r="182" fill="#ffc94a"/></g>
+<g class="pane" clip-path="url(#pane0)" style="--x: -180px; animation-delay: 0.00s"><rect width="512" height="512" fill="#ff5a4d"/><rect class="sky" width="512" height="512" opacity="0" style="--dusk: #e02a1e"/><g class="sun"><circle class="glow" cx="256" cy="250" r="400" fill="url(#light0)"/><circle class="disc" cx="256" cy="250" r="182" fill="#fff6b0" style="--noon: #fff6b0; --low: #ff9a5c"/></g></g>
+<g class="pane" clip-path="url(#pane1)" style="--y: -180px; animation-delay: 0.12s"><rect width="512" height="512" fill="#ff9a35"/><rect class="sky" width="512" height="512" opacity="0" style="--dusk: #f0501e"/><g class="sun"><circle class="glow" cx="256" cy="250" r="400" fill="url(#light1)"/><circle class="disc" cx="256" cy="250" r="182" fill="#fffce0" style="--noon: #fffce0; --low: #ffc070"/></g></g>
+<g class="pane" clip-path="url(#pane3)" style="--x: 108px; animation-delay: 0.24s"><rect width="512" height="512" fill="#e0356b"/><rect class="sky" width="512" height="512" opacity="0" style="--dusk: #c01850"/><g class="sun"><circle class="glow" cx="256" cy="250" r="400" fill="url(#light3)"/><circle class="disc" cx="256" cy="250" r="182" fill="#ffc02e" style="--noon: #ffc02e; --low: #ff5a30"/></g></g>
+<g class="pane" clip-path="url(#pane2)" style="--y: 322px; animation-delay: 0.36s"><rect width="512" height="512" fill="#145a91"/><rect class="sky" width="512" height="512" opacity="0" style="--dusk: #5a2a8c"/><g class="sun"><circle class="glow" cx="256" cy="250" r="400" fill="url(#light2)"/><circle class="disc" cx="256" cy="250" r="182" fill="#ffe52e" style="--noon: #ffe52e; --low: #ff7a2a"/></g></g>
+<g class="pane" clip-path="url(#pane4)" style="--x: -180px; animation-delay: 0.48s"><rect width="512" height="512" fill="#1f9bc4"/><rect class="sky" width="512" height="512" opacity="0" style="--dusk: #7a4a9c"/><g class="sun"><circle class="glow" cx="256" cy="250" r="400" fill="url(#light4)"/><circle class="disc" cx="256" cy="250" r="182" fill="#ffe52e" style="--noon: #ffe52e; --low: #ff7a2a"/></g></g>
 <circle class="sun" cx="256" cy="250" r="182" fill="none" stroke="#1b1326" stroke-width="16"/>
 </g>
 </svg>

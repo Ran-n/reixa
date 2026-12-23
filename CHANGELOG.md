@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:15.000557
-+ Revised: 	2026/12/23 17:29:36.551837
++ Revised: 	2026/12/23 17:55:23.969332
 -->
 
 # Changelog
@@ -29,4 +29,5 @@ follow [Semantic Versioning](https://semver.org/).
 - Added moving a grid to another monitor with its windows; two grids swap monitors.
 - Added saving a name when its box is left with a click elsewhere, and Escape to cancel.
 - Added the logo: a stained glass window whose uneven panes share one sun.
-- Added an animated logo: the sun sets, the panes slide back into place and the sun rises; still for readers who ask for less motion.
+- Added an animated logo in which a day passes: a bright midday, sunset, a night in which the panes slide away and back,
+  and sunrise; still for readers who ask for less motion.
