@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:15.000557
-+ Revised: 	2026/12/23 23:11:55.634514
++ Revised: 	2026/12/23 23:29:44.987548
 -->
 
 # Changelog
@@ -10,6 +10,8 @@ All notable changes to Reixa. The format is [Keep a Changelog](https://keepachan
 follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.1.0] - 2026-12-23
 
 ### Added
 
@@ -34,8 +36,7 @@ follow [Semantic Versioning](https://semver.org/).
 - Added an About section beside the settings, also reachable from the tray: the living logo, version, author, Breren and
   the licence, with those of every library in the same place.
 - Added the living logo to a layout that has no grid yet. It stays still when animations are off in Windows.
-- Changed the list of monitors into a small map: each stands where it does on the desk, and a click uses it or leaves it
-  alone.
+- Added a small map of the monitors: each stands where it does on the desk, and a click uses it or leaves it alone.
 - Added an updater: Reixa looks for a new version once a day, checks its signature and installs it when asked.
 - Added the licence key: Reixa asks for one on its first start, confirms it once a day and works for 30 days without
   internet. Without a valid licence it holds no windows; Settings and updates still work.
@@ -53,6 +54,5 @@ follow [Semantic Versioning](https://semver.org/).
 
 - Fixed a failed save showing the system's own words instead of a sentence in the chosen language, and filling the log.
 - Fixed the lit cells staying on the screen when a program ended while its window was being dragged.
-- Fixed the asset-name tool failing to build by itself, as the installer script builds it.
 - Fixed the window mixing light and dark when Windows is in dark mode, and the language being set before the window
   existed.
