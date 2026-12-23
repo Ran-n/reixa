@@ -42,6 +42,7 @@ follow [Semantic Versioning](https://semver.org/).
 - Added an installer in English and Galician, which asks a running Reixa to quit before it replaces it, and a portable
   version.
 - Added a log file, `reixa.log`, beside the layouts.
+- Added a user guide, a development guide and the design decisions.
 
 ### Changed
 

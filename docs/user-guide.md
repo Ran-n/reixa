@@ -1,0 +1,106 @@
+<!--
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/23 21:48:24.937050
++ Revised: 	2026/12/23 21:48:24.937050
+-->
+
+# Reixa user guide
+
+[README](../README.md) · **User guide** · [Development guide](development.md) · [Design decisions](design-decisions.md)
+
+What each part of Reixa does. New here? Read the first two sections. Something not working? Go to [Troubleshooting](#troubleshooting).
+
+**Contents:** [The first start](#the-first-start) · [Grids](#grids) · [Putting windows in cells](#putting-windows-in-cells) · [Rules](#rules) · [Layouts](#layouts) · [The tray](#the-tray) · [Settings](#settings) · [Updates](#updates) · [Your licence](#your-licence) · [Your files](#your-files) · [Troubleshooting](#troubleshooting) · [Help](#help)
+
+## The first start
+
+Enter your licence key and press **Activate**. **How to get a key** opens the page that explains it. After that Reixa starts with
+Windows, without a window: open it from its icon beside the clock. Closing the window only hides it; **Quit** in the icon's menu ends it.
+
+## Grids
+
+The middle of the window shows your monitors as they stand on your desk.
+
+- **Click a monitor** to give it a grid. It starts as one cell.
+- **Rows and Columns**, on the right, divide it.
+- **Drag a line** between cells to change their sizes.
+- **Merge cells:** click one, Shift-click another, then **Merge the chosen cells**.
+- **On monitor** moves the grid, with its windows, to another monitor. If that one has a grid, they change places.
+- **Empty grid** lets every window go; **Remove grid** removes the grid too.
+
+The small map on the left chooses which monitors a layout uses. The others are never touched.
+
+## Putting windows in cells
+
+- **On your screen,** hold **Shift** while you drag a window. The cells light up; drop it on one. On a cell that is taken, the two windows change places.
+- **In Reixa,** click a cell and choose one of the open windows. **Empty** takes its window out.
+- **To take a window out,** drag it away without the key.
+
+Reixa never moves a window while you hold it, never takes the keyboard from the one you are using, and leaves minimised and
+maximised windows alone. After a restart it holds the same open windows again.
+
+## Rules
+
+Under **More options**, a rule brings windows into a grid by itself: by program, by words in the title, or by a program running
+inside the window, such as a command in a terminal. Without a rule nothing joins by itself. The same place says what happens
+when the grid is full: add a column, leave the window alone, or stack it.
+
+## Layouts
+
+A layout is a set of grids. **New layout** adds one; its name is changed in the box at the top. Only one is in force at a time.
+
+## The tray
+
+The icon's menu opens Reixa, pauses it, changes the layout and quits. While Reixa is paused, windows move freely.
+
+## Settings
+
+| Setting | What it does |
+|---|---|
+| Start with Windows | Starts Reixa, hidden, when you sign in |
+| Key that shows the cells | Shift, Ctrl, Alt, or none |
+| Appearance | Light, dark, or like Windows |
+| Language | English, Galician, or like Windows |
+| Keyboard shortcuts | Pause (`Ctrl+Alt+P`), next layout (`Ctrl+Alt+L`), next cell (`Ctrl+Alt+N`). Empty turns one off |
+
+Changes are saved as you make them.
+
+## Updates
+
+Reixa looks for a new version once a day and shows a bar when there is one.
+
+- **Update and restart** downloads it, checks its signature, installs it and opens Reixa again.
+- **Skip this version** stays quiet until a newer one. **Stop skipping**, in Settings, undoes it.
+- **Check now** and **Check for updates automatically** are in Settings.
+
+## Your licence
+
+One key works on one computer. Reixa confirms it once a day and works for 30 days without internet; **Settings › Licence** says until
+when. Without a valid licence Reixa holds no windows, but its settings and updates still work.
+
+## Your files
+
+| File in `%APPDATA%\Breren\reixa` | What it holds |
+|---|---|
+| `reixa.json` | Layouts and settings, with the titles of the windows in your grids |
+| `updates.json` | The update settings |
+| `licence.dat` | The licence, encrypted for your Windows account |
+| `reixa.log` | What Reixa did and what failed |
+
+Uninstalling leaves them. Delete the folder to remove everything.
+
+## Troubleshooting
+
+| What you see | What to do |
+|---|---|
+| A window won't stay in its cell | It may run as administrator, which Windows doesn't let Reixa move. Start it without administrator rights |
+| A window is bigger than its cell | Some programs refuse to be smaller than a size of their own. Make the cell bigger or merge two |
+| The cells don't light up | Hold the key chosen in Settings, and check that Reixa isn't paused |
+| A shortcut does nothing | Settings names the ones another program already uses |
+| The layouts are gone | A damaged file is kept beside the new one as `reixa.damaged.json` |
+| The update didn't install | The bar says why and links the release page, where you can download it |
+
+## Help
+
+Open an issue on [GitHub](https://github.com/Ran-n/reixa/issues), [GitLab](https://gitlab.com/Ran-n/reixa/-/issues) or
+[Codeberg](https://codeberg.org/ran-n/reixa/issues), with `reixa.log`. It can name folders, and so your Windows user name: look at it first.
