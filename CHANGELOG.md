@@ -53,3 +53,4 @@ follow [Semantic Versioning](https://semver.org/).
 
 - Fixed a failed save showing the system's own words instead of a sentence in the chosen language, and filling the log.
 - Fixed the lit cells staying on the screen when a program ended while its window was being dragged.
+- Fixed the asset-name tool failing to build by itself, as the installer script builds it.

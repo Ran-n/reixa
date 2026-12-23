@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/23 21:48:05.158163
-#+ Revised: 	2026/12/23 22:35:55.445399
+#+ Revised: 	2026/12/23 22:50:58.775138
 # ------------------------------------------------------------------------------
 
 [package]
@@ -25,6 +25,7 @@ windows-sys = { workspace = true, features = [
     "Win32_Security",
     "Win32_Storage_FileSystem",
     "Win32_System_Console",
+    "Win32_System_Registry",
     "Win32_System_Threading",
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
