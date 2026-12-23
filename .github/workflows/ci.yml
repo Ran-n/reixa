@@ -1,0 +1,49 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/11/22 21:06:24.382430
+#+ Revised: 	2026/12/23 21:47:53.723531
+# ------------------------------------------------------------------------------
+
+# On every push to main and every pull request, and before every release (release.yml calls this file): the
+# checks in scripts/ci.sh, which the maintainer runs on this PC before pushing (docs/development.md). The
+# installer test runs in release.yml, on a machine of its own.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  checks:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      # rustup on the runner installs the toolchain rust-toolchain.toml pins.
+      # cargo-audit fails on a known vulnerability in any dependency (scripts/ci.sh); the install stays here.
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2
+        with:
+          tool: cargo-audit@0.22.2
+      - name: Checks
+        run: bash scripts/ci.sh
+      - name: Keep the pictures the tests drew
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pictures
+          path: target/pictures/*.png
+          if-no-files-found: ignore
+          retention-days: 7

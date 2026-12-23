@@ -1,0 +1,148 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/09 17:10:37.859616
+#+ Revised: 	2026/12/23 21:47:53.773299
+# ------------------------------------------------------------------------------
+
+# On a pushed tag vX.Y.Z: build the Windows portable program and installer, test the installer, checksum and
+# attest them, and publish a DRAFT release. Signing (.minisig) happens afterwards on the maintainer's machine
+# (scripts/release.ps1); the signing key never comes near CI. See docs/development.md, Releases.
+name: release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  B3SUM_VERSION: "1.8.7"
+  INNO_SETUP_VERSION: "6.7.1"
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - id: version
+        name: The tag matches the manifest
+        run: |
+          manifest="$(awk '{ sub(/\r$/, "") } /^\[workspace\.package\]/ { inside = 1; next } /^\[/ { inside = 0 } inside && /^version *=/ { gsub(/"/, "", $3); print $3; exit }' Cargo.toml)"
+          tag="${GITHUB_REF_NAME#v}"
+          if [ "$manifest" != "$tag" ]; then
+            echo "::error::the tag says $tag but Cargo.toml says $manifest"
+            exit 1
+          fi
+          echo "version=$manifest" >> "$GITHUB_OUTPUT"
+      - name: The changelog has a section for it
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          grep -q "^## \[$version\]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no section for $version"; exit 1; }
+
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: [verify, checks]
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - runner: windows-2022
+            target: windows-x86_64
+            rust_target: x86_64-pc-windows-msvc
+            exe: .exe
+    runs-on: ${{ matrix.runner }}
+    # The build compiles this target in (crates/model/update/src/target.rs reads it): the updater looks for
+    # exactly these asset names, and a build without it is a build from source that never updates itself.
+    env:
+      REIXA_RELEASE_TARGET: ${{ matrix.target }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      # rustup on the runner installs the toolchain rust-toolchain.toml pins.
+      - name: Inno Setup
+        shell: pwsh
+        run: choco install innosetup --version $env:INNO_SETUP_VERSION --no-progress -y
+      - name: Build
+        run: cargo build --release --locked --target ${{ matrix.rust_target }} -p reixa -p reixa-asset-name
+      - name: Portable
+        run: |
+          bin="target/${{ matrix.rust_target }}/release"
+          portable="$("$bin/reixa-asset-name" ${{ matrix.target }} portable | tr -d '\r')"
+          mkdir -p dist
+          cp "$bin/reixa${{ matrix.exe }}" "dist/$portable"
+          chmod 755 "dist/$portable"
+          echo "BINARY=$bin/reixa${{ matrix.exe }}" >> "$GITHUB_ENV"
+      - name: Installer and its test (Windows)
+        if: matrix.target == 'windows-x86_64'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = ./packaging/windows/build-installer.ps1 -Binary $env:BINARY -OutputDir dist | Select-Object -Last 1
+          ./packaging/windows/test-installer.ps1 -Installer $setup
+      - name: The file names are the ones the app expects
+        run: |
+          tool="target/${{ matrix.rust_target }}/release/reixa-asset-name"
+          for form in portable setup; do
+            expected="$("$tool" ${{ matrix.target }} $form | tr -d '\r')"
+            test -f "dist/$expected" || { echo "::error::dist/$expected is missing"; ls dist; exit 1; }
+          done
+      - name: Checksums
+        run: |
+          cargo install b3sum --version "$B3SUM_VERSION" --locked
+          cd dist
+          for file in *; do b3sum "$file" > "$file.b3"; done
+          for file in *.b3; do b3sum --check "$file"; done
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: dist/*
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dist-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    needs: [verify, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          # Windows only: the portable program and the installer, each with its .b3: 4 files. The .minisig
+          # files are added by the maintainer afterwards (scripts/release.ps1).
+          count="$(find dist -maxdepth 1 -type f | wc -l)"
+          if [ "$count" -ne 4 ]; then
+            echo "::error::expected 4 files, found $count"; ls dist; exit 1
+          fi
+          awk -v heading="## [$VERSION]" '{ sub(/\r$/, "") } index($0, heading) == 1 { inside = 1; next } /^## \[/ { inside = 0 } inside' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then
+            echo "::error::CHANGELOG.md has no section for $VERSION"; exit 1
+          fi
+          gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag --title "Reixa $VERSION" --notes-file notes.md --repo "$GITHUB_REPOSITORY"

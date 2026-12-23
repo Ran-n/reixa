@@ -39,6 +39,8 @@ follow [Semantic Versioning](https://semver.org/).
 - Added an updater: Reixa looks for a new version once a day, checks its signature and installs it when asked.
 - Added the licence key: Reixa asks for one on its first start, confirms it once a day and works for 30 days without
   internet. Without a valid licence it holds no windows; Settings and updates still work.
+- Added an installer in English and Galician, which asks a running Reixa to quit before it replaces it, and a portable
+  version.
 - Added a log file, `reixa.log`, beside the layouts.
 
 ### Changed
