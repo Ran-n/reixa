@@ -3,12 +3,15 @@ import { Look } from "theme.slint";
 import { Heading, IconButton, Note, Shapes } from "parts.slint";
 
 export struct RuleView { app: string, title: string, running: string }
-export struct GridView { id: int, name: string, rows: int, cols: int, when-full: int, can-merge: bool, app: string }
+export struct GridView { id: int, name: string, rows: int, cols: int, when-full: int, has-cell: bool, choice: int, can-merge: bool, app: string }
 
 // The settings of the chosen grid.
 export component Inspector inherits ScrollView {
     in property <GridView> grid;
     in property <[RuleView]> rules;
+    in property <[string]> choices;
+    // the number in the list; 0 empties the cell
+    callback fill(int);
     callback rename(string);
     callback resize(int, int);
     callback set-when-full(int);
@@ -23,6 +26,7 @@ export component Inspector inherits ScrollView {
         rows.value = root.grid.rows;
         cols.value = root.grid.cols;
         full.current-index = root.grid.when-full;
+        window.current-index = root.grid.choice;
     }
     VerticalLayout {
         alignment: start;
@@ -37,6 +41,15 @@ export component Inspector inherits ScrollView {
             Text { text: @tr("Columns"); color: Look.ink; vertical-alignment: center; }
             cols := SpinBox { width: 110px; minimum: 1; maximum: 12; value: root.grid.cols; edited(v) => { root.resize(root.grid.rows, v); } }
         }
+        Heading { text: @tr("Window in this cell"); }
+        window := ComboBox {
+            enabled: root.grid.has-cell;
+            model: root.choices;
+            current-index: root.grid.choice;
+            selected => { root.fill(self.current-index); }
+        }
+        if !root.grid.has-cell: Note { text: @tr("Click a cell in the picture to choose its window."); }
+        if root.grid.has-cell && !root.grid.can-merge: Note { text: @tr("Hold Shift and click another cell to choose several, or drag the lines to resize."); }
         Button { text: @tr("Merge the chosen cells"); enabled: root.grid.can-merge; clicked => { root.merge(); } }
         Heading { text: @tr("When the grid is full"); }
         full := ComboBox {

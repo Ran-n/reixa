@@ -1,13 +1,18 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:14.092936
-+ Revised: 	2026/12/23 13:01:56.601809
++ Revised: 	2026/12/23 15:49:19.313166
 */
 
 //! Other programs' windows: listing them and moving them.
 
 use windows_sys::Win32::Foundation::{HWND, LPARAM, RECT};
 use windows_sys::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute};
+use windows_sys::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONEAREST, MonitorFromRect};
+use windows_sys::Win32::UI::HiDpi::{
+    DPI_AWARENESS_PER_MONITOR_AWARE, GetAwarenessFromDpiAwarenessContext, GetDpiForMonitor, GetDpiForWindow,
+    GetWindowDpiAwarenessContext, MDT_EFFECTIVE_DPI,
+};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GUI_INMOVESIZE, GUITHREADINFO, GW_OWNER, GWL_EXSTYLE, GWL_STYLE, GetGUIThreadInfo, GetWindow,
     GetWindowLongW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible, IsZoomed,
@@ -68,6 +73,7 @@ fn is_ordinary(h: HWND) -> bool {
 fn describe(handle: isize, processes: &Processes) -> Option<WindowNow> {
     let h = handle as HWND;
     let mut pid = 0;
+    let (seen, outer) = frame(h)?;
     // SAFETY: queries on a handle, which fail harmlessly when it is gone.
     let (thread, busy) = unsafe { (GetWindowThreadProcessId(h, &raw mut pid), IsIconic(h) != 0 || IsZoomed(h) != 0) };
     if pid == std::process::id() {
@@ -78,7 +84,7 @@ fn describe(handle: isize, processes: &Processes) -> Option<WindowNow> {
         app: processes.name(pid),
         title: title(h),
         running: processes.inside(pid),
-        frame: frame(h)?.0,
+        frame: if is_stretched(h, outer) { outer } else { seen },
         busy: busy || is_dragged(thread),
     })
 }
@@ -122,6 +128,9 @@ fn is_dragged(thread: u32) -> bool {
 pub fn place(handle: isize, to: Edges) {
     let h = handle as HWND;
     let Some((seen, outer)) = frame(h) else { return };
+    // The invisible border of a stretched window must not reach another monitor: Windows would then size the
+    // window by that monitor's scale. Its outer edges go on the cell's instead, which leaves a thin gap.
+    let seen = if is_stretched(h, to) { outer } else { seen };
     let (left, top) = (to.0 - (seen.0 - outer.0), to.1 - (seen.1 - outer.1));
     let (right, bottom) = (to.2 + (outer.2 - seen.2), to.3 + (outer.3 - seen.3));
     let flags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS;
@@ -144,4 +153,18 @@ pub fn focus_own() {
     }
     // SAFETY: the callback uses nothing but the handle it is given.
     unsafe { EnumWindows(Some(front), 0) };
+}
+
+/// Whether Windows stretches the window's picture on the monitor where `at` is, because the program doesn't
+/// know that monitor's scale.
+fn is_stretched(h: HWND, at: Edges) -> bool {
+    let at = RECT { left: at.0, top: at.1, right: at.2, bottom: at.3 };
+    let (mut across, mut down) = (0, 0);
+    // SAFETY: queries on a handle, which fail harmlessly when it is gone; the buffers are valid.
+    unsafe {
+        let awareness = GetAwarenessFromDpiAwarenessContext(GetWindowDpiAwarenessContext(h));
+        let monitor = MonitorFromRect(&raw const at, MONITOR_DEFAULTTONEAREST);
+        let known = GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &raw mut across, &raw mut down) == 0;
+        known && awareness != DPI_AWARENESS_PER_MONITOR_AWARE && GetDpiForWindow(h) != across
+    }
 }

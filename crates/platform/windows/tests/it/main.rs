@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:14.127604
-+ Revised: 	2026/12/23 13:01:57.062996
++ Revised: 	2026/12/23 15:49:19.423331
 */
 
 #![cfg(windows)]
@@ -57,4 +57,15 @@ fn shortcuts_are_read_as_written() {
     for bad in ["", "P", "Ctrl+", "Ctrl+F25", "Hyper+P"] {
         assert_eq!(Keys::parse(bad), None, "{bad}");
     }
+}
+
+#[test]
+fn a_move_is_told_from_a_resize_and_a_click() {
+    use reixa_windows::events::was_moved;
+    let before = (100, 100, 400, 300);
+    assert!(was_moved(before, (150, 100, 450, 300)), "sideways only");
+    assert!(was_moved(before, (4000, 200, 4450, 500)), "to a monitor with another scale");
+    assert!(!was_moved(before, before), "a click on the title bar");
+    assert!(!was_moved(before, (100, 100, 500, 300)), "the right edge");
+    assert!(!was_moved(before, (50, 80, 400, 300)), "the top left corner");
 }

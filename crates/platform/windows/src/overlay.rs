@@ -1,10 +1,10 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:55:24.007094
-+ Revised: 	2026/12/23 13:01:53.435046
++ Revised: 	2026/12/23 15:49:19.186655
 */
 
-//! See-through cells shown over the desktop while the user drags a window with Shift held. They never take
+//! See-through cells shown over the desktop while the user drags a window over a grid. They never take
 //! focus or clicks.
 
 use std::cell::Cell;
@@ -45,11 +45,8 @@ impl Overlay {
 
     /// Lights up the cell under the pointer.
     pub fn follow_pointer(&self) {
-        let mut p = POINT::default();
-        // SAFETY: `p` is a valid buffer.
-        unsafe { GetCursorPos(&raw mut p) };
-        let inside = |e: &Edges| p.x >= e.0 && p.x < e.2 && p.y >= e.1 && p.y < e.3;
-        let now = self.cells.iter().position(|(_, e)| inside(e));
+        let p = pointer();
+        let now = self.cells.iter().position(|(_, e)| holds(e, p));
         let before = self.lit.replace(now);
         if before != now {
             before.into_iter().for_each(|i| set_strength(self.cells[i].0, FAINT));
@@ -65,6 +62,24 @@ impl Drop for Overlay {
             unsafe { DestroyWindow(*h) };
         }
     }
+}
+
+/// Whether the pointer is on one of the cells.
+#[must_use]
+pub fn is_pointed_at(cells: &[Edges]) -> bool {
+    let p = pointer();
+    cells.iter().any(|e| holds(e, p))
+}
+
+fn pointer() -> POINT {
+    let mut p = POINT::default();
+    // SAFETY: `p` is a valid buffer.
+    unsafe { GetCursorPos(&raw mut p) };
+    p
+}
+
+const fn holds(e: &Edges, p: POINT) -> bool {
+    p.x >= e.0 && p.x < e.2 && p.y >= e.1 && p.y < e.3
 }
 
 fn register_class() {

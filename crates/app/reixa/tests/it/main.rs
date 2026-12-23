@@ -1,21 +1,21 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:55:22.402719
-+ Revised: 	2026/12/23 13:01:51.367322
++ Revised: 	2026/12/23 15:49:18.787675
 */
 
 //! Draws the window without showing it. The pictures go to `target/pictures` to be looked at.
 
 use std::rc::Rc;
 
-use reixa::keeper::{Seated, Snapshot};
+use reixa::keeper::{Choice, Seated, Snapshot};
 use reixa::view::{self, Chosen};
 use reixa_layout::{Cell, Columns, Document, Grid, Layout, Panels, Rect, Rule, Theme};
 use reixa_ui_shared::ReixaWindow;
 use reixa_windows::monitors::MonitorInfo;
 use slint::ComponentHandle as _;
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
-use slint::platform::{Platform, PlatformError, WindowAdapter};
+use slint::platform::{Platform, PlatformError, PointerEventButton, WindowAdapter, WindowEvent};
 use slint::{PhysicalSize, Rgb8Pixel};
 
 const SIZE: PhysicalSize = PhysicalSize { width: 1140, height: 620 };
@@ -60,7 +60,10 @@ fn desk() -> Snapshot {
     let layouts = ["Work", "Evening"].map(|n| Layout { name: n.into(), ..Layout::default() });
     let mut document = Document { layouts: layouts.into(), ..Document::default() };
     document.layouts[0].grids = vec![left, tall];
-    Snapshot { document, monitors, seated: seated.collect(), cells, ..Snapshot::default() }
+    let seated: Vec<Seated> = seated.collect();
+    let choices =
+        seated.iter().map(|w| Choice { handle: w.handle, label: format!("{} (alacritty)", w.title) }).collect();
+    Snapshot { document, monitors, seated, choices, cells, ..Snapshot::default() }
 }
 
 fn picture(paper: &MinimalSoftwareWindow, name: &str) -> Vec<Rgb8Pixel> {
@@ -76,6 +79,24 @@ fn picture(paper: &MinimalSoftwareWindow, name: &str) -> Vec<Rgb8Pixel> {
     image::save_buffer(format!("{folder}/{name}.png"), &bytes, SIZE.width, SIZE.height, image::ColorType::Rgb8)
         .unwrap();
     pixels
+}
+
+/// Opens the list on an empty cell and picks from it; the pick has to reach the program.
+fn click_a_cell(paper: &MinimalSoftwareWindow, window: &ReixaWindow) -> Vec<Rgb8Pixel> {
+    let picked = Rc::new(std::cell::RefCell::new(None));
+    let p = Rc::clone(&picked);
+    window.on_fill_cell(move |handle| *p.borrow_mut() = Some(handle));
+    let click = |x, y| {
+        let (position, button) = (slint::LogicalPosition::new(x, y), PointerEventButton::Left);
+        paper.dispatch_event(WindowEvent::PointerMoved { position });
+        paper.dispatch_event(WindowEvent::PointerPressed { position, button });
+        paper.dispatch_event(WindowEvent::PointerReleased { position, button });
+    };
+    click(243.0, 368.0);
+    let open = picture(paper, "list-gl");
+    click(300.0, 420.0);
+    assert!(picked.borrow().as_ref().is_some_and(|h| !h.is_empty()), "picked {picked:?}");
+    open
 }
 
 /// Slint takes one platform per process, so every state is drawn in one test.
@@ -97,6 +118,7 @@ fn every_state_draws_differently() {
     seen.push(picture(&paper, "dark"));
     slint::select_bundled_translation("gl").unwrap();
     seen.push(picture(&paper, "dark-gl"));
+    seen.push(click_a_cell(&paper, &window));
     window.set_in_settings(true);
     seen.push(picture(&paper, "settings-gl"));
     window.set_in_settings(false);

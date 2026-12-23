@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:15.000557
-+ Revised: 	2026/12/23 12:55:15.036247
++ Revised: 	2026/12/23 15:49:18.398903
 -->
 
 # Changelog
@@ -20,6 +20,9 @@ follow [Semantic Versioning](https://semver.org/).
 - Added the window with a picture of the monitors, where grids are made, lines dragged, cells merged and windows moved.
   Both side panels fold away, and monitors can be left out of the picture.
 - Added the tray icon: Reixa starts with Windows without a window, and a click opens it.
-- Added dropping any window into a cell while holding Shift, with the cells lit up on the screen.
+- Added dropping any window into a cell: holding Shift, Ctrl or Alt (as chosen) while dragging lights up the cells on
+  the screen; without the key a window can be put anywhere.
 - Added layouts to switch between, undo, and global shortcuts to pause, change layout and move to the next cell.
 - Added light and dark looks, in English and Galician.
+- Added choosing the window of a cell: a click on the cell lists the open windows.
+- Added a button that takes every window out of a grid.

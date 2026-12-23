@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:55:20.425370
-+ Revised: 	2026/12/23 13:01:49.517526
++ Revised: 	2026/12/23 15:49:18.455759
 */
 
 //! What each button, box and drag in the window does.
@@ -14,7 +14,7 @@ use reixa_ui_shared::{ReixaWindow, SettingsView};
 use slint::ComponentHandle as _;
 
 use crate::keeper::{Keeper, Snapshot, Undo};
-use crate::view::{self, Chosen, Frame, LANGUAGES};
+use crate::view::{self, Chosen, DRAG_KEYS, Frame, LANGUAGES};
 
 /// What the window shows, and the way to change it.
 pub struct Desk {
@@ -124,7 +124,7 @@ fn connect_picture(window: &ReixaWindow, desk: &Rc<Desk>) {
         let id = d.now.borrow().document.layout().map_or(1, Layout::next_grid_id);
         *d.chosen.borrow_mut() = Chosen { grid: id, ..Chosen::default() };
         d.on_layout(Undo::Undoable, move |l| {
-            l.grids.push(Grid::new(id, &id.to_string(), &monitor, (2, 2)));
+            l.grids.push(Grid::new(id, &id.to_string(), &monitor, (1, 1)));
         });
     });
     let (d, w) = (Rc::clone(desk), window.as_weak());
@@ -160,15 +160,6 @@ fn connect_drags(window: &ReixaWindow, desk: &Rc<Desk>) {
         });
     });
     let d = Rc::clone(desk);
-    window.on_release_window(move |handle| {
-        let Ok(handle) = handle.parse() else { return };
-        d.keeper.change(Undo::Not, move |doc, engine| {
-            if let Some(layout) = doc.layout_mut() {
-                engine.release(layout, handle);
-            }
-        });
-    });
-    let d = Rc::clone(desk);
     window.on_move_line(move |grid, upright, line, x, y| {
         let at = d.frame().desktop(x, y);
         let now = d.now.borrow();
@@ -185,6 +176,13 @@ fn connect_drags(window: &ReixaWindow, desk: &Rc<Desk>) {
 }
 
 fn connect_grid(window: &ReixaWindow, desk: &Rc<Desk>) {
+    let d = Rc::clone(desk);
+    window.on_fill_cell(move |handle| {
+        let Chosen { grid, from: Some(cell), .. } = *d.chosen.borrow() else { return };
+        d.keeper.fill((grid, cell), handle.parse().ok());
+    });
+    let d = Rc::clone(desk);
+    window.on_empty_grid(move || d.keeper.empty(d.chosen.borrow().grid));
     let d = Rc::clone(desk);
     window.on_rename_grid(move |name| d.on_grid(Undo::Undoable, move |g| g.name = name.into()));
     let d = Rc::clone(desk);
@@ -238,7 +236,7 @@ fn apply_settings(doc: &mut Document, v: &SettingsView) {
     let s = &mut doc.settings;
     s.theme = [Theme::System, Theme::Light, Theme::Dark].get(v.theme as usize).copied().unwrap_or_default();
     s.language = LANGUAGES.get(v.language as usize).copied().unwrap_or_default().to_owned();
-    s.shift_to_pin = v.shift_to_pin;
+    s.drag_key = DRAG_KEYS.get(v.drag_key as usize).copied().unwrap_or_default();
     s.start_with_windows = v.start_with_windows;
     let text = |t: &slint::SharedString| t.trim().to_owned();
     s.shortcuts = Shortcuts { pause: text(&v.pause), next_layout: text(&v.next_layout), next_cell: text(&v.next_cell) };

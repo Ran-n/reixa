@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:55:20.823092
-+ Revised: 	2026/12/23 13:01:49.959703
++ Revised: 	2026/12/23 15:49:18.570538
 */
 
 //! The thread that owns the saved document and keeps the windows in place. Everything else asks it.
@@ -12,9 +12,9 @@ use std::sync::{Arc, PoisonError};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use reixa_layout::{Cell, Document, Layout, Point, Rect};
+use reixa_layout::{Cell, Document, DragKey, Layout, Point, Rect};
 use reixa_placement::{Dropped, Engine, Handle, Monitor, Open, State};
-use reixa_windows::events::{Drag, Event, Keys, Listener, SharedTargets, active_window, listen};
+use reixa_windows::events::{Drag, Event, HeldKey, Keys, Listener, SharedTargets, active_window, listen};
 use reixa_windows::monitors::{self, MonitorInfo};
 use reixa_windows::windows;
 
@@ -30,6 +30,10 @@ enum Order {
     Change(Undo, Edit),
     Undo,
     TogglePause,
+    /// Take every window out of this grid.
+    Empty(u32),
+    /// Give a cell this window, or none.
+    Fill((u32, Cell), Option<Handle>),
     Quit,
 }
 
@@ -51,6 +55,13 @@ pub struct Seated {
     pub app: String,
 }
 
+/// An open window in the list of a cell.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Choice {
+    pub handle: Handle,
+    pub label: String,
+}
+
 /// What the interface shows.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Snapshot {
@@ -59,6 +70,8 @@ pub struct Snapshot {
     pub seated: Vec<Seated>,
     /// Every cell of the connected monitors, on the desktop.
     pub cells: Vec<(u32, Cell, Rect)>,
+    /// Every open window the user can choose for a cell, by title.
+    pub choices: Vec<Choice>,
     pub paused: bool,
     pub can_undo: bool,
     /// Shortcuts that aren't in force.
@@ -94,6 +107,14 @@ impl Keeper {
         self.send(Order::TogglePause);
     }
 
+    pub fn empty(&self, grid: u32) {
+        self.send(Order::Empty(grid));
+    }
+
+    pub fn fill(&self, target: (u32, Cell), window: Option<Handle>) {
+        self.send(Order::Fill(target, window));
+    }
+
     fn send(&self, order: Order) {
         // The keeper ends only when this is dropped, so nothing is lost here.
         let _ = self.orders.send(order);
@@ -116,6 +137,8 @@ struct Work {
     engine: Engine,
     earlier: Vec<Vec<Layout>>,
     in_run: bool,
+    /// The window in the user's hand; it is left alone until it is let go.
+    dragged: Option<Handle>,
     orders: Sender<Order>,
     listener: Option<Listener>,
     targets: SharedTargets,
@@ -132,6 +155,7 @@ impl Work {
             engine: Engine::default(),
             earlier: Vec::new(),
             in_run: false,
+            dragged: None,
             orders,
             listener: None,
             targets: SharedTargets::default(),
@@ -172,6 +196,8 @@ impl Work {
                 }
             }
             Order::TogglePause => self.now.paused = !self.now.paused,
+            Order::Empty(grid) => self.empty(grid),
+            Order::Fill(target, window) => self.fill(target, window),
             Order::Quit => {}
         }
     }
@@ -197,8 +223,11 @@ impl Work {
 
     fn happened(&mut self, event: Event) {
         match event {
-            Event::DragStarted(_) => {}
-            Event::DragEnded(drag) => self.dropped(drag),
+            Event::DragStarted(handle) => self.dragged = Some(handle),
+            Event::DragEnded(drag) => {
+                self.dragged = None;
+                self.dropped(drag);
+            }
             Event::Shortcut(0) => self.now.paused = !self.now.paused,
             Event::Shortcut(1) => {
                 let d = &mut self.now.document;
@@ -210,16 +239,32 @@ impl Work {
     }
 
     fn dropped(&mut self, drag: Drag) {
-        if self.now.paused || drag.resized {
+        if self.now.paused || !drag.moved {
             return;
         }
         let monitors = areas(&self.now.monitors);
         let Some(w) = windows::open().into_iter().map(to_open).find(|w| w.handle == drag.handle) else { return };
-        let pin = drag.shift || !self.now.document.settings.shift_to_pin;
-        let how = if pin { Dropped::ToPin } else { Dropped::Plain };
+        let how = if drag.joins { Dropped::ToPin } else { Dropped::Plain };
         let at = Point { x: drag.pointer.0, y: drag.pointer.1 };
         if let Some(layout) = self.now.document.layout_mut() {
             self.engine.dropped(layout, &monitors, (&w, at, how));
+        }
+    }
+
+    fn empty(&mut self, grid: u32) {
+        if let Some(layout) = self.now.document.layout_mut() {
+            self.engine.empty(layout, grid);
+        }
+    }
+
+    fn fill(&mut self, target: (u32, Cell), window: Option<Handle>) {
+        let there = self.engine.seats().iter().find(|(_, s)| (s.grid, s.cell) == target).map(|(h, _)| *h);
+        let open = windows::open().into_iter().map(to_open).find(|w| Some(w.handle) == window);
+        let Some(layout) = self.now.document.layout_mut() else { return };
+        match (open, there) {
+            (Some(w), _) => self.engine.put(layout, &w, target),
+            (None, Some(there)) if window.is_none() => self.engine.release(layout, there),
+            _ => {}
         }
     }
 
@@ -236,8 +281,11 @@ impl Work {
     /// Looks at what is open, puts back what moved, saves and shows what changed.
     fn pulse(&mut self) {
         self.now.monitors = monitors::connected();
+        let mut open: Vec<Open> = windows::open().into_iter().map(to_open).collect();
+        open.iter_mut().filter(|w| Some(w.handle) == self.dragged).for_each(|w| w.state = State::Busy);
+        self.now.choices = choices(&open);
         if !self.now.paused {
-            self.put_back();
+            self.put_back(&open);
         }
         self.now.seated = self.seated();
         self.now.cells = self.cells();
@@ -250,11 +298,10 @@ impl Work {
         }
     }
 
-    fn put_back(&mut self) {
-        let open: Vec<Open> = windows::open().into_iter().map(to_open).collect();
+    fn put_back(&mut self, open: &[Open]) {
         let monitors = areas(&self.now.monitors);
         let Some(layout) = self.now.document.layout_mut() else { return };
-        for m in self.engine.step(layout, &monitors, &open) {
+        for m in self.engine.step(layout, &monitors, open) {
             windows::place(m.handle, (m.to.left, m.to.top, m.to.right, m.to.bottom));
         }
     }
@@ -289,7 +336,7 @@ impl Work {
     fn share_targets(&self) {
         let cells = if self.now.paused { Vec::new() } else { self.now.cells.iter().map(|c| to_edges(c.2)).collect() };
         let mut targets = self.targets.lock().unwrap_or_else(PoisonError::into_inner);
-        (targets.cells, targets.needs_shift) = (cells, self.now.document.settings.shift_to_pin);
+        (targets.cells, targets.key) = (cells, held_key(self.now.document.settings.drag_key));
     }
 
     /// Listens with the shortcuts now in the settings.
@@ -305,6 +352,25 @@ impl Work {
         let refused = self.listener.as_ref().map(|l| l.refused.clone()).unwrap_or_default();
         self.now.refused = refused.into_iter().map(|i| texts[i].clone()).filter(|t| !t.trim().is_empty()).collect();
     }
+}
+
+const fn held_key(key: DragKey) -> HeldKey {
+    match key {
+        DragKey::Shift => HeldKey::Shift,
+        DragKey::Ctrl => HeldKey::Ctrl,
+        DragKey::Alt => HeldKey::Alt,
+        DragKey::None => HeldKey::None,
+    }
+}
+
+fn choices(open: &[Open]) -> Vec<Choice> {
+    let label = |w: &Open| {
+        let app = w.info.app.trim_end_matches(".exe");
+        if w.info.title.is_empty() { app.to_owned() } else { format!("{} ({app})", w.info.title) }
+    };
+    let mut all: Vec<Choice> = open.iter().map(|w| Choice { handle: w.handle, label: label(w) }).collect();
+    all.sort_by_key(|c| (c.label.to_lowercase(), c.handle));
+    all
 }
 
 fn areas(monitors: &[MonitorInfo]) -> Vec<Monitor> {

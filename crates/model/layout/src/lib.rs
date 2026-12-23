@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.543117
-+ Revised: 	2026/12/23 13:01:54.433237
++ Revised: 	2026/12/23 15:49:18.926023
 */
 
 //! What the user sets up: layouts, the grids in them, their cells and their rules.
@@ -11,7 +11,7 @@ mod geometry;
 mod grid;
 mod rule;
 
-pub use document::{Document, Panels, Settings, Shortcuts, Theme};
+pub use document::{Document, DragKey, Panels, Settings, Shortcuts, Theme};
 pub use geometry::{Point, Rect};
 pub use grid::{Cell, Columns, Grid, Place, Span, WhenFull};
 pub use rule::{Rule, WindowInfo, same_program};

@@ -1,18 +1,20 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:55:22.022152
-+ Revised: 	2026/12/23 13:01:51.036730
++ Revised: 	2026/12/23 15:49:18.652118
 */
 
 //! Turns what the keeper knows into what the window draws.
 
-use reixa_layout::{Cell, Grid, Rect, Settings, Span, Theme, WhenFull, same_program};
+use reixa_layout::{Cell, DragKey, Grid, Rect, Settings, Span, Theme, WhenFull, same_program};
 use reixa_ui_shared::{CellView, GridView, LineView, MonitorChoice, MonitorView, ReixaWindow, RuleView, SettingsView};
 use reixa_windows::monitors::MonitorInfo;
 use slint::{ModelRc, SharedString, VecModel};
 
 use crate::keeper::Snapshot;
 
+/// In the order of the list in the settings.
+pub const DRAG_KEYS: [DragKey; 4] = [DragKey::Shift, DragKey::Ctrl, DragKey::Alt, DragKey::None];
 pub const LANGUAGES: [&str; 3] = ["", "en", "gl"];
 
 /// What the user has clicked in the picture.
@@ -114,6 +116,7 @@ fn cell_view(s: &Snapshot, frame: Frame, ((grid, cell, rect), chosen): ((u32, Ce
         col: cell.col as i32,
         title: title.map(SharedString::from).unwrap_or_default(),
         handle: seated.map(|w| w.handle.to_string().into()).unwrap_or_default(),
+        choice: seated.and_then(|w| s.choices.iter().position(|c| c.handle == w.handle)).map_or(0, |i| i as i32 + 1),
         chosen: chosen.grid == grid && chosen.span().is_some_and(|s| s.contains(cell)),
         x,
         y,
@@ -143,7 +146,10 @@ fn draw_grid(window: &ReixaWindow, s: &Snapshot, chosen: Chosen) {
     let Some(g) = s.document.layout().and_then(|l| l.grid(chosen.grid)) else {
         return window.set_grid(GridView::default());
     };
-    let app = s.seated.iter().find(|w| w.grid == g.id && Some(w.cell) == chosen.from).map(|w| w.app.as_str());
+    let seated = s.seated.iter().find(|w| w.grid == g.id && Some(w.cell) == chosen.from);
+    let app = seated.map(|w| w.app.as_str());
+    let choice = seated.and_then(|w| s.choices.iter().position(|c| c.handle == w.handle));
+    draw_choices(window, s);
     let view = GridView {
         id: g.id as i32,
         name: g.name.as_str().into(),
@@ -154,6 +160,8 @@ fn draw_grid(window: &ReixaWindow, s: &Snapshot, chosen: Chosen) {
             WhenFull::LeaveAlone => 1,
             WhenFull::Stack => 2,
         },
+        has_cell: chosen.from.is_some(),
+        choice: choice.map_or(0, |i| i as i32 + 1),
         can_merge: chosen.span().is_some_and(|s| s.rows * s.cols > 1),
         app: app.filter(|a| !g.rules.iter().any(|r| same_program(&r.app, a))).unwrap_or_default().into(),
     };
@@ -169,6 +177,20 @@ fn draw_grid(window: &ReixaWindow, s: &Snapshot, chosen: Chosen) {
         })
         .collect();
     set_rules(window, rules);
+}
+
+/// The windows a cell can be given; set only when they change, so an open list stays open.
+fn draw_choices(window: &ReixaWindow, s: &Snapshot) {
+    use slint::Model as _;
+    let handles: Vec<SharedString> = s.choices.iter().map(|c| slint::format!("{}", c.handle)).collect();
+    let labels: Vec<SharedString> = s.choices.iter().map(|c| c.label.as_str().into()).collect();
+    if !window.get_choice_handles().iter().eq(handles.iter().cloned()) {
+        window.set_choice_handles(list(handles));
+    }
+    if !window.get_choice_labels().iter().skip(1).eq(labels.iter().cloned()) {
+        let empty = window.get_empty_label();
+        window.set_choice_labels(list([empty].into_iter().chain(labels)));
+    }
 }
 
 /// Replaces the rules only when they differ, so a box being typed in keeps its cursor.
@@ -190,7 +212,7 @@ fn settings_view(s: &Settings, refused: &[String]) -> SettingsView {
     SettingsView {
         theme: theme_number(s.theme),
         language: language as i32,
-        shift_to_pin: s.shift_to_pin,
+        drag_key: DRAG_KEYS.iter().position(|k| *k == s.drag_key).unwrap_or(0) as i32,
         start_with_windows: s.start_with_windows,
         pause: s.shortcuts.pause.as_str().into(),
         next_layout: s.shortcuts.next_layout.as_str().into(),

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.703120
-+ Revised: 	2026/12/23 13:01:55.034128
++ Revised: 	2026/12/23 15:49:18.969509
 */
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -47,11 +47,29 @@ impl Engine {
 
     /// The user let go of a window at `at`. Two seated windows swap; a new one takes the cell.
     pub fn dropped(&mut self, layout: &mut Layout, monitors: &[Monitor], (w, at, how): (&Open, Point, Dropped)) {
-        let Some((grid, cell)) = self.cell_at(layout, monitors, at) else { return };
+        let Some(target) = self.cell_at(layout, monitors, at) else { return };
+        if how == Dropped::ToPin || self.seats.0.contains_key(&w.handle) {
+            self.put(layout, w, target);
+        }
+    }
+
+    /// Gives a window the cell the user chose for it.
+    pub fn put(&mut self, layout: &mut Layout, w: &Open, target: (u32, Cell)) {
         if self.seats.0.contains_key(&w.handle) {
-            self.move_to(layout, w.handle, (grid, cell));
-        } else if how == Dropped::ToPin {
-            self.pin(layout, w, (grid, cell));
+            self.move_to(layout, w.handle, target);
+        } else {
+            self.pin(layout, w, target);
+        }
+    }
+
+    /// Takes every window out of a grid; they stay where they are on the screen.
+    pub fn empty(&mut self, layout: &mut Layout, grid: u32) {
+        let inside: Vec<Handle> = self.seats.0.iter().filter(|(_, s)| s.grid == grid).map(|(h, _)| *h).collect();
+        for handle in inside {
+            self.release(layout, handle);
+        }
+        if let Some(g) = layout.grid_mut(grid) {
+            g.places.clear();
         }
     }
 
@@ -244,8 +262,11 @@ fn area_of(grid: &Grid, monitors: &[Monitor]) -> Option<Rect> {
     monitors.iter().find(|m| m.name == grid.monitor).map(|m| m.area)
 }
 
+const fn middle(r: Rect) -> Point {
+    Point { x: r.left + r.width() / 2, y: r.top + r.height() / 2 }
+}
+
 /// The row a window is nearest to, so a first fill keeps the order windows already had.
 fn row_of(grid: &Grid, area: Rect, frame: Rect) -> i32 {
-    let middle = frame.top + frame.height() / 2 - area.top;
-    (middle * grid.rows.len() as i32).div_euclid(area.height().max(1))
+    ((middle(frame).y - area.top) * grid.rows.len() as i32).div_euclid(area.height().max(1))
 }

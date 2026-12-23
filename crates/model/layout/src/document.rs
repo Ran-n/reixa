@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:55:22.600153
-+ Revised: 	2026/12/23 13:01:52.198703
++ Revised: 	2026/12/23 15:49:18.844438
 */
 
 use serde::{Deserialize, Serialize};
@@ -56,8 +56,8 @@ pub struct Settings {
     pub theme: Theme,
     /// A language code; empty follows Windows.
     pub language: String,
-    /// A window without a rule joins only when it is dropped with Shift held.
-    pub shift_to_pin: bool,
+    /// Held while a window is dragged, it lights up the cells and lets the window join.
+    pub drag_key: DragKey,
     pub start_with_windows: bool,
     pub panels: Panels,
     pub shortcuts: Shortcuts,
@@ -68,12 +68,23 @@ impl Default for Settings {
         Self {
             theme: Theme::System,
             language: String::new(),
-            shift_to_pin: true,
+            drag_key: DragKey::default(),
             start_with_windows: true,
             panels: Panels::default(),
             shortcuts: Shortcuts::default(),
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum DragKey {
+    #[default]
+    Shift,
+    Ctrl,
+    Alt,
+    /// No key: every window dropped on a grid joins it.
+    None,
 }
 
 /// Which side panels of the window are open.

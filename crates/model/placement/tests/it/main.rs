@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.802838
-+ Revised: 	2026/12/23 12:45:13.802838
++ Revised: 	2026/12/23 15:49:19.040206
 */
 
 use reixa_layout::{Cell, Grid, Layout, Point, Rect, Rule, WhenFull, WindowInfo};
@@ -201,4 +201,30 @@ fn a_window_that_refuses_its_size_is_not_pushed_for_ever() {
     d.open(1, "term.exe", "web");
     let asked = (0..20).filter(|_| !d.engine.step(&mut d.layout, &d.monitors, &d.open).is_empty()).count();
     assert_eq!(asked, 6);
+}
+
+#[test]
+fn a_window_goes_to_the_cell_chosen_for_it() {
+    let mut d = Desk::new(&[]);
+    d.open(1, "a.exe", "one");
+    d.open(2, "a.exe", "two");
+    let windows = d.open.clone();
+    d.engine.put(&mut d.layout, &windows[0], (1, at(1, 1)));
+    d.engine.put(&mut d.layout, &windows[1], (1, at(0, 0)));
+    d.engine.put(&mut d.layout, &windows[0], (1, at(0, 0)));
+    d.step();
+    assert_eq!((d.cell(1), d.cell(2)), (Some(at(0, 0)), Some(at(1, 1))));
+}
+
+#[test]
+fn emptying_a_grid_lets_its_windows_go_where_they_are() {
+    let mut d = Desk::new(&["term"]);
+    d.open(1, "term.exe", "web");
+    d.open(2, "term.exe", "api");
+    d.step();
+    let frame = d.window(1).frame;
+    d.engine.empty(&mut d.layout, 1);
+    assert_eq!(d.step(), 0);
+    assert_eq!((d.cell(1), d.cell(2), d.window(1).frame), (None, None, frame));
+    assert!(d.layout.grids[0].places.is_empty());
 }

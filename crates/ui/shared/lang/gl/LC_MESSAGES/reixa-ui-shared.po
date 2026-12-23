@@ -31,8 +31,8 @@ msgstr "Columnas"
 msgid "Dark"
 msgstr "Escura"
 
-msgid "Drag a window onto a cell to keep it there. Drag a line to resize cells; Shift and click to choose several."
-msgstr "Arrastra unha xanela a unha cela para que quede nela. Arrastra unha liña para cambiar o tamaño; Maiús e clic para escoller varias."
+msgid "Click a cell to choose its window. Or, on your screen, drag a window over a grid: its cells light up, and the window takes the one you drop it on."
+msgstr "Preme nunha cela para escoller a súa xanela. Ou, na túa pantalla, arrastra unha xanela por riba dunha reixa: as celas ilumínanse e a xanela colle a cela onde a soltes."
 
 msgid "Empty cell"
 msgstr "Cela baleira"
@@ -43,11 +43,11 @@ msgstr "Agochar o panel esquerdo"
 msgid "Hide the right panel"
 msgstr "Agochar o panel dereito"
 
-msgid "Hold Shift to drop a window into a grid"
-msgstr "Premer Maiús para soltar unha xanela nunha reixa"
+msgid "Key that shows the cells while you drag a window"
+msgstr "Tecla que amosa as celas mentres arrastras unha xanela"
 
-msgid "Hold Shift while you drag a window to drop it into a cell. Drag a line to resize cells; Shift and click to choose several."
-msgstr "Preme Maiús mentres arrastras unha xanela para soltala nunha cela. Arrastra unha liña para cambiar o tamaño; Maiús e clic para escoller varias."
+msgid "Click a cell to choose its window. Or, on your screen, hold {} while you drag a window over a grid, and drop it on a cell."
+msgstr "Preme nunha cela para escoller a súa xanela. Ou, na túa pantalla, mantén {} mentres arrastras unha xanela por riba dunha reixa, e sóltaa nunha cela."
 
 msgid "Keyboard shortcuts"
 msgstr "Atallos de teclado"
@@ -112,8 +112,8 @@ msgstr "Saír"
 msgid "Reixa (paused)"
 msgstr "Reixa (en pausa)"
 
-msgid "Release this window"
-msgstr "Soltar esta xanela"
+msgid "Choose a window"
+msgstr "Escoller xanela"
 
 msgid "Remove"
 msgstr "Quitar"
@@ -160,11 +160,29 @@ msgstr "Cando a reixa estea chea"
 msgid "Windows that join by themselves"
 msgstr "Xanelas que entran soas"
 
-msgid "Without Shift, every window you drop on a grid stays there."
-msgstr "Sen Maiús, calquera xanela que soltes nunha reixa queda nela."
+msgid "None: always"
+msgstr "Ningunha: sempre"
 
 msgid "Words in the title"
 msgstr "Palabras do título"
 
 msgid "Write it like Ctrl+Alt+P and press Enter. Leave it empty to turn it off."
 msgstr "Escríbeo coma Ctrl+Alt+P e preme Intro. Déixao baleiro para desactivalo."
+
+msgid "Take every window out"
+msgstr "Sacar todas as xanelas"
+
+msgid "Only the windows you drag in or choose join the grid. Your changes save by themselves."
+msgstr "Só entran na reixa as xanelas que arrastres ou escollas. Os cambios gárdanse sós."
+
+msgid "Window in this cell"
+msgstr "Xanela desta cela"
+
+msgid "Click a cell in the picture to choose its window."
+msgstr "Preme nunha cela do debuxo para escoller a súa xanela."
+
+msgid "Empty"
+msgstr "Baleira"
+
+msgid "Hold Shift and click another cell to choose several, or drag the lines to resize."
+msgstr "Preme Maiús e fai clic noutra cela para escoller varias, ou arrastra as liñas para cambiar o tamaño."

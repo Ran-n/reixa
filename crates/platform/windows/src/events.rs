@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.905742
-+ Revised: 	2026/12/23 13:01:55.384729
++ Revised: 	2026/12/23 15:49:19.103450
 */
 
 //! Drags of other programs' windows, and the global shortcuts, told as they happen.
@@ -15,7 +15,7 @@ use windows_sys::Win32::System::Threading::GetCurrentThreadId;
 use windows_sys::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, MOD_WIN, RegisterHotKey, UnregisterHotKey,
-    VK_SHIFT,
+    VK_CONTROL, VK_MENU, VK_SHIFT,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     DispatchMessageW, EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZESTART, GetCursorPos, GetMessageW, GetWindowRect,
@@ -24,7 +24,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 };
 
 use crate::Edges;
-use crate::overlay::Overlay;
+use crate::overlay::{self, Overlay};
 
 /// How often the highlighted cells follow the pointer and the Shift key, in milliseconds.
 const FOLLOW: u32 = 30;
@@ -33,7 +33,31 @@ const FOLLOW: u32 = 30;
 #[derive(Clone, Debug, Default)]
 pub struct Targets {
     pub cells: Vec<Edges>,
-    pub needs_shift: bool,
+    pub key: HeldKey,
+}
+
+/// The key that lets a dragged window join.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum HeldKey {
+    #[default]
+    Shift,
+    Ctrl,
+    Alt,
+    /// It always joins.
+    None,
+}
+
+impl HeldKey {
+    fn is_down(self) -> bool {
+        let key = match self {
+            Self::Shift => VK_SHIFT,
+            Self::Ctrl => VK_CONTROL,
+            Self::Alt => VK_MENU,
+            Self::None => return true,
+        };
+        // SAFETY: the query has no preconditions.
+        unsafe { GetAsyncKeyState(i32::from(key)) < 0 }
+    }
 }
 
 pub type SharedTargets = Arc<Mutex<Targets>>;
@@ -50,9 +74,10 @@ pub enum Event {
 pub struct Drag {
     pub handle: isize,
     pub pointer: (i32, i32),
-    pub shift: bool,
-    /// Its size changed, so it was resized rather than moved.
-    pub resized: bool,
+    /// The key was held, or none is needed.
+    pub joins: bool,
+    /// It went somewhere else; `false` for a resize or a mere click on the title bar.
+    pub moved: bool,
 }
 
 /// A global shortcut: the modifiers and a virtual key code.
@@ -76,13 +101,28 @@ pub struct Listener {
     pub refused: Vec<usize>,
 }
 
+/// The drag going on.
+#[derive(Clone, Copy)]
+struct Started {
+    handle: isize,
+    before: Edges,
+    /// It was seen away from where it began, even if it is back by the time the drag ends.
+    moved: bool,
+}
+
+impl Started {
+    fn look(&mut self) {
+        self.moved |= was_moved(self.before, outer(self.handle as HWND));
+    }
+}
+
 type Tell = Box<dyn Fn(Event)>;
 
 thread_local! {
     static TELL: RefCell<Option<Tell>> = const { RefCell::new(None) };
     static TARGETS: RefCell<SharedTargets> = RefCell::default();
     static OVERLAY: RefCell<Option<Overlay>> = const { RefCell::new(None) };
-    static STARTED: RefCell<Option<(isize, (i32, i32))>> = const { RefCell::new(None) };
+    static STARTED: RefCell<Option<Started>> = const { RefCell::new(None) };
 }
 
 /// Starts listening on a thread of its own.
@@ -147,21 +187,21 @@ fn run_messages() {
     }
 }
 
-/// Shows the cells while a window is moved with Shift held, or without it when Shift isn't needed.
+/// Shows the cells while a window that would join is moved over one of them.
 fn follow_drag() {
     let targets = TARGETS.with_borrow(|t| t.lock().unwrap_or_else(PoisonError::into_inner).clone());
-    let moving = STARTED.with_borrow(|s| s.is_some_and(|(h, size)| size_of_window(h as HWND) == size));
-    let wanted = moving && (!targets.needs_shift || shift_is_down()) && !targets.cells.is_empty();
+    let moving = STARTED.with_borrow_mut(|s| {
+        s.as_mut().is_some_and(|s| {
+            s.look();
+            s.moved
+        })
+    });
+    let wanted = moving && targets.key.is_down() && overlay::is_pointed_at(&targets.cells);
     OVERLAY.with_borrow_mut(|overlay| match overlay {
         Some(shown) if wanted => shown.follow_pointer(),
         None if wanted => *overlay = Some(Overlay::show(&targets.cells)),
         _ => *overlay = None,
     });
-}
-
-fn shift_is_down() -> bool {
-    // SAFETY: the query has no preconditions.
-    unsafe { GetAsyncKeyState(i32::from(VK_SHIFT)) < 0 }
 }
 
 fn say(event: Event) {
@@ -177,9 +217,9 @@ thread_local! {
 }
 
 unsafe extern "system" fn on_drag(_: HWINEVENTHOOK, event: u32, h: HWND, _: i32, _: i32, _: u32, _: u32) {
-    let (handle, size) = (h as isize, size_of_window(h));
+    let handle = h as isize;
     if event == EVENT_SYSTEM_MOVESIZESTART {
-        STARTED.set(Some((handle, size)));
+        STARTED.set(Some(Started { handle, before: outer(h), moved: false }));
         // SAFETY: a timer without a window posts to this thread; it is killed when the drag ends.
         TIMER.set(unsafe { SetTimer(std::ptr::null_mut(), 0, FOLLOW, None) });
         return say(Event::DragStarted(handle));
@@ -187,19 +227,32 @@ unsafe extern "system" fn on_drag(_: HWINEVENTHOOK, event: u32, h: HWND, _: i32,
     // SAFETY: the timer is this thread's; one that is gone is refused harmlessly.
     unsafe { KillTimer(std::ptr::null_mut(), TIMER.take()) };
     OVERLAY.set(None);
-    let before = STARTED.take().filter(|(started, _)| *started == handle);
+    let started = STARTED.take().filter(|s| s.handle == handle);
+    let joins = TARGETS.with_borrow(|t| t.lock().unwrap_or_else(PoisonError::into_inner).key).is_down();
     let mut p = POINT::default();
     // SAFETY: `p` is a valid buffer.
     unsafe { GetCursorPos(&raw mut p) };
-    let resized = before.is_none_or(|(_, before)| before != size);
-    say(Event::DragEnded(Drag { handle, pointer: (p.x, p.y), shift: shift_is_down(), resized }));
+    let moved = started.is_some_and(|mut s| {
+        s.look();
+        s.moved
+    });
+    say(Event::DragEnded(Drag { handle, pointer: (p.x, p.y), joins, moved }));
 }
 
-fn size_of_window(h: HWND) -> (i32, i32) {
+fn outer(h: HWND) -> Edges {
     let mut r = windows_sys::Win32::Foundation::RECT::default();
     // SAFETY: `r` is a valid buffer.
     unsafe { GetWindowRect(h, &raw mut r) };
-    (r.right - r.left, r.bottom - r.top)
+    crate::edges(r)
+}
+
+/// Tells a move from a resize, which leaves at least one side and the top or the bottom where they were. The
+/// size alone doesn't tell: Windows changes it when a window goes to a monitor with another scale.
+#[must_use]
+pub const fn was_moved(before: Edges, now: Edges) -> bool {
+    let across = before.0 != now.0 && before.2 != now.2;
+    let down = before.1 != now.1 && before.3 != now.3;
+    across || down
 }
 
 impl Keys {

@@ -59,7 +59,6 @@ export component ReixaWindow inherits Window {
     callback add-grid(string);
     callback choose(int, int, int, bool);
     callback carry(string, float, float);
-    callback release-window(string);
     callback split(int, int, int);
     callback move-line(int, bool, int, float, float);
     callback rename-grid(string);
@@ -70,6 +69,11 @@ export component ReixaWindow inherits Window {
     callback remove-rule(int);
     callback merge();
     callback remove-grid();
+    callback empty-grid();
+    in property <[string]> choice-labels: [root.empty-label];
+    in property <[string]> choice-handles;
+    out property <string> empty-label: @tr("Empty");
+    callback fill-cell(string);
 
     HorizontalLayout {
         if root.left-panel: Rectangle {
@@ -113,14 +117,15 @@ export component ReixaWindow inherits Window {
                     add-grid(m) => { root.add-grid(m); }
                     choose(g, r, c, s) => { root.choose(g, r, c, s); }
                     carry(h, x, y) => { root.carry(h, x, y); }
-                    release-window(h) => { root.release-window(h); }
+                    choices: root.choice-labels;
+                    fill(g, r, c, i) => { root.choose(g, r, c, false); root.fill-cell(i > 0 ? root.choice-handles[i - 1] : ""); }
                     split(g, r, c) => { root.split(g, r, c); }
                     move-line(g, u, i, x, y) => { root.move-line(g, u, i, x, y); }
                 }
             }
             if !root.in-settings: HorizontalLayout {
                 padding: 14px;
-                Note { text: root.message != "" ? root.message : root.paused ? @tr("Paused: windows move freely.") : root.settings.shift-to-pin ? @tr("Hold Shift while you drag a window to drop it into a cell. Drag a line to resize cells; Shift and click to choose several.") : @tr("Drag a window onto a cell to keep it there. Drag a line to resize cells; Shift and click to choose several."); }
+                Note { text: root.message != "" ? root.message : root.paused ? @tr("Paused: windows move freely.") : root.settings.drag-key == 3 ? @tr("Click a cell to choose its window. Or, on your screen, drag a window over a grid: its cells light up, and the window takes the one you drop it on.") : @tr("Click a cell to choose its window. Or, on your screen, hold {} while you drag a window over a grid, and drop it on a cell.", root.settings.drag-key == 0 ? "Shift" : root.settings.drag-key == 1 ? "Ctrl" : "Alt"); }
             }
         }
         if root.right-panel && !root.in-settings: Rectangle {
@@ -131,17 +136,28 @@ export component ReixaWindow inherits Window {
                 alignment: start;
                 Note { text: @tr("Click a monitor to give it a grid. The others are left alone."); }
             }
-            if root.grid.id != 0: Inspector {
-                grid: root.grid;
-                rules: root.rules;
-                rename(t) => { root.rename-grid(t); }
-                resize(r, c) => { root.resize-grid(r, c); }
-                set-when-full(w) => { root.set-when-full(w); }
-                add-rule(a) => { root.add-rule(a); }
-                set-rule(i, r) => { root.set-rule(i, r); }
-                remove-rule(i) => { root.remove-rule(i); }
-                merge => { root.merge(); }
-                remove-grid => { root.remove-grid(); }
+            if root.grid.id != 0: VerticalLayout {
+                Inspector {
+                    vertical-stretch: 1;
+                    grid: root.grid;
+                    rules: root.rules;
+                    choices: root.choice-labels;
+                    fill(i) => { root.fill-cell(i > 0 ? root.choice-handles[i - 1] : ""); }
+                    rename(t) => { root.rename-grid(t); }
+                    resize(r, c) => { root.resize-grid(r, c); }
+                    set-when-full(w) => { root.set-when-full(w); }
+                    add-rule(a) => { root.add-rule(a); }
+                    set-rule(i, r) => { root.set-rule(i, r); }
+                    remove-rule(i) => { root.remove-rule(i); }
+                    merge => { root.merge(); }
+                    remove-grid => { root.remove-grid(); }
+                }
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 8px;
+                    Button { text: @tr("Take every window out"); clicked => { root.empty-grid(); } }
+                    Note { text: @tr("Only the windows you drag in or choose join the grid. Your changes save by themselves."); }
+                }
             }
         }
     }

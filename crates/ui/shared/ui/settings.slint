@@ -3,7 +3,7 @@ import { Look } from "theme.slint";
 import { Heading, Note } from "parts.slint";
 
 export struct SettingsView {
-    theme: int, language: int, shift-to-pin: bool, start-with-windows: bool,
+    theme: int, language: int, drag-key: int, start-with-windows: bool,
     pause: string, next-layout: string, next-cell: string, problem: string,
 }
 
@@ -32,8 +32,11 @@ export component SettingsPage inherits ScrollView {
         width: min(600px, root.visible-width);
         Heading { text: @tr("Settings"); font-size: 18px; }
         CheckBox { text: @tr("Start with Windows"); checked: root.view.start-with-windows; toggled => { root.next = root.view; root.next.start-with-windows = self.checked; root.edit(root.next); } }
-        CheckBox { text: @tr("Hold Shift to drop a window into a grid"); checked: root.view.shift-to-pin; toggled => { root.next = root.view; root.next.shift-to-pin = self.checked; root.edit(root.next); } }
-        Note { text: @tr("Without Shift, every window you drop on a grid stays there."); }
+        HorizontalLayout {
+            spacing: 12px;
+            Text { text: @tr("Key that shows the cells while you drag a window"); color: Look.ink; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
+            ComboBox { width: 170px; model: ["Shift", "Ctrl", "Alt", @tr("None: always")]; current-index: root.view.drag-key; selected => { root.next = root.view; root.next.drag-key = self.current-index; root.edit(root.next); } }
+        }
         HorizontalLayout {
             spacing: 12px;
             Text { text: @tr("Appearance"); color: Look.ink; vertical-alignment: center; horizontal-stretch: 1; }
