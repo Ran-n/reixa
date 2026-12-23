@@ -1,19 +1,18 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/11/22 21:06:24.382430
-#+ Revised: 	2026/12/23 21:47:53.723531
+#+ Revised: 	2026/12/24 00:56:21.450750
 # ------------------------------------------------------------------------------
 
-# On every push to main and every pull request, and before every release (release.yml calls this file): the
-# checks in scripts/ci.sh, which the maintainer runs on this PC before pushing (docs/development.md). The
+# On every pull request and by hand (gh workflow run ci.yml --ref <branch>): the checks in scripts/ci.sh, which the
+# maintainer's PC runs before every push to main or of a version tag
+# (docs/development.md). The
 # installer test runs in release.yml, on a machine of its own.
 name: ci
 
 on:
-  push:
-    branches: [main]
   pull_request:
-  workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 21:48:24.615680
-+ Revised: 	2026/12/23 23:11:55.442167
++ Revised: 	2026/12/24 01:07:00.681235
 -->
 
 # Development guide
@@ -46,7 +46,8 @@ packaging/                the installer and the licences Reixa shows
 
 ## Checks
 
-`bash scripts/ci.sh` runs what CI runs: formatting, Clippy with warnings as errors, every test and `cargo audit`.
+Run `bash scripts/ci.sh` before every push: formatting, Clippy with warnings as errors, every test and `cargo audit`.
+GitHub runs it only for pull requests, or by hand with `gh workflow run ci.yml --ref <branch>`.
 
 One test is left out of the default run because it goes online. It activates Reixa's test licence against the real server:
 

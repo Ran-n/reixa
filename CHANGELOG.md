@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:15.000557
-+ Revised: 	2026/12/23 23:29:44.987548
++ Revised: 	2026/12/24 01:07:00.641491
 -->
 
 # Changelog
@@ -10,6 +10,10 @@ All notable changes to Reixa. The format is [Keep a Changelog](https://keepachan
 follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+### Changed
+
+- Changed the checks to run on the PC before each push; GitHub runs them only for pull requests and by hand.
 
 ## [0.1.0] - 2026-12-23
 

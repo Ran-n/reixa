@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/09 17:10:37.859616
-#+ Revised: 	2026/12/23 21:47:53.773299
+#+ Revised: 	2026/12/24 00:56:21.552261
 # ------------------------------------------------------------------------------
 
 # On a pushed tag vX.Y.Z: build the Windows portable program and installer, test the installer, checksum and
@@ -45,11 +45,8 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           grep -q "^## \[$version\]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no section for $version"; exit 1; }
 
-  checks:
-    uses: ./.github/workflows/ci.yml
-
   build:
-    needs: [verify, checks]
+    needs: verify  # the checks passed on the maintainer's PC: its pre-push hook refuses a tag they didn't pass
     permissions:
       contents: read
       id-token: write
