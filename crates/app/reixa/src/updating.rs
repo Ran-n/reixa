@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 18:35:19.501439
-+ Revised: 	2026/12/23 21:47:55.414169
++ Revised: 	2026/12/24 11:27:28.477485
 */
 
 //! The updater's concrete pieces for Reixa: HTTPS, the program swap (`replacer`) or, for an
@@ -102,6 +102,12 @@ fn bring_record_up_to_date(program: &Path, version: &Version) {
     match sync_registration(&WindowsRecord::per_user(), folder, &|| Ok(version.clone())) {
         Ok(outcome) => log::debug!(target: LOG, "installed-app record: {outcome:?}"),
         Err(error) => log::warn!(target: LOG, "installed-app record not updated: {error}"),
+    }
+    // Usually the administrator's run wrote this one. A Reixa that was itself running as administrator replaced
+    // the program without that run, and can write it now; without those rights it is left as it is.
+    match sync_registration(&WindowsRecord::all_users(), folder, &|| Ok(version.clone())) {
+        Ok(outcome) => log::debug!(target: LOG, "installed-app record for all users: {outcome:?}"),
+        Err(error) => log::debug!(target: LOG, "installed-app record for all users not updated: {error}"),
     }
 }
 

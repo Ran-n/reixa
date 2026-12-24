@@ -2,11 +2,11 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/22 12:36:58.566491
-#+ Revised: 	2026/12/23 21:48:26.188474
+#+ Revised: 	2026/12/24 11:21:18.934640
 # ------------------------------------------------------------------------------
 
-# The checks CI runs (.github/workflows/ci.yml and release.yml call this script), and the same ones to run
-# on this PC before a push: `bash scripts/ci.sh` from the repository root (Git Bash on Windows). The order is
+# The checks to run on this PC before a push, and the ones CI runs for a pull request (.github/workflows/ci.yml
+# calls this script): `bash scripts/ci.sh` from the repository root (Git Bash on Windows). The order is
 # CI's: formatting, Clippy with warnings as errors, the tests of every crate, and cargo audit (known
 # vulnerabilities in Cargo.lock). CI's setup (the Rust toolchain, cargo-audit's install) stays in the workflow;
 # cargo-audit must be on PATH here: cargo install cargo-audit --version 0.22.2 --locked.

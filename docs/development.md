@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 21:48:24.615680
-+ Revised: 	2026/12/24 01:07:00.681235
++ Revised: 	2026/12/24 11:21:19.000801
 -->
 
 # Development guide
@@ -85,7 +85,7 @@ README's picture from them. The logo is drawn twice, in `assets/logo-animated.sv
 2. Set the version with `cargo set-version --workspace X.Y.Z` and give it its section in CHANGELOG.md. Commit.
 3. Tag it (`git tag -a vX.Y.Z -m vX.Y.Z`) and push the branch and the tag to every forge.
 4. `release.yml` checks the tag, builds both files, tests the installer, attests them and makes a draft release.
-5. From the tag's checkout, run `scripts/release.ps1`. It checks the draft's files, signs them, publishes on both forges and checks the result.
+5. From the tag's checkout, run `scripts/release.ps1`. It needs `b3sum` 1.8.7 first in `PATH`. It checks the draft's files, signs them, publishes on both forges and checks the result.
 
 `packaging/windows/build-installer.ps1` builds the installer and `test-installer.ps1` tests it. The test refuses to run where Reixa is installed.
 

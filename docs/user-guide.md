@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 21:48:24.937050
-+ Revised: 	2026/12/24 10:12:53.079165
++ Revised: 	2026/12/24 11:21:18.966331
 -->
 
 # Reixa user guide
@@ -24,7 +24,7 @@ The middle of the window shows your monitors as they stand on your desk.
 - **Click a monitor** to give it a grid. It starts as one cell.
 - **Rows and Columns**, on the right, divide it.
 - **Drag a line** between cells to change their sizes.
-- **Merge cells:** click one, Shift-click another, then **Merge the chosen cells**.
+- **Merge cells:** click one, Shift-click another, then **Merge the chosen cells**. Their windows end up on top of each other.
 - **On monitor** moves the grid, with its windows, to another monitor. If that one has a grid, they change places.
 - **Empty grid** lets every window go; **Remove grid** removes the grid too.
 
@@ -43,7 +43,7 @@ maximised windows alone. After a restart it holds the same open windows again.
 
 Under **More options**, a rule brings windows into a grid by itself: by program, by words in the title, or by a program running
 inside the window, such as a command in a terminal. Without a rule nothing joins by itself. The same place says what happens
-when the grid is full: add a column, leave the window alone, or stack it.
+to a window a rule brings when the grid is full: add a column, leave the window alone, or stack it.
 
 ## Layouts
 
@@ -96,6 +96,7 @@ Uninstalling leaves them. Delete the folder to remove everything.
 | A window won't stay in its cell | It may run as administrator, which Windows doesn't let Reixa move. Start it without administrator rights |
 | A window is bigger than its cell | Some programs refuse to be smaller than a size of their own. Make the cell bigger or merge two |
 | The cells don't light up | Hold the key chosen in Settings, and check that Reixa isn't paused |
+| A grid has a column too many | A rule brought more windows than cells. Drag that column's windows to other cells or out of the grid, and it goes |
 | A shortcut does nothing | Settings names the ones another program already uses |
 | The layouts are gone | A damaged file is kept beside the new one as `reixa.damaged.json` |
 | The update didn't install | The bar says why and links the release page, where you can download it |

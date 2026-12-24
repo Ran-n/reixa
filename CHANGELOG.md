@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:15.000557
-+ Revised: 	2026/12/24 11:20:20.504714
++ Revised: 	2026/12/24 11:27:28.446825
 -->
 
 # Changelog
@@ -11,8 +11,15 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Changed the user guide to say what merging cells does with their windows and how to get rid of an extra column, and the
+  development guide to name the `b3sum` version a release needs.
+
 ### Fixed
 
+- Fixed Windows' list of apps still showing the old version after an update of a copy installed for all users that was
+  running as administrator.
 - Fixed a window dragged in Reixa's picture onto a taken cell, which still changed places with the one there instead of
   settling on top of it.
 - Fixed a full grid growing a column again when it was given fewer columns or rows, or when taken cells were merged: the
