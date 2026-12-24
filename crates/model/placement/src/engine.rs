@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.703120
-+ Revised: 	2026/12/24 10:12:53.137901
++ Revised: 	2026/12/24 11:20:20.560847
 */
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -90,12 +90,14 @@ impl Engine {
         let turn = self.seats.next_turn();
         let Some(seat) = self.seats.0.get_mut(&handle) else { return };
         let old = (seat.grid, seat.cell);
+        let was_extra = std::mem::replace(&mut seat.extra, is_added(layout, (grid, cell)));
         (seat.grid, seat.cell, seat.turn, seat.tries) = (grid, cell, turn, 0);
         if let Some(g) = layout.grid_mut(old.0) {
             g.forget(handle);
         }
         if let Some(other) = other.and_then(|o| self.seats.0.get_mut(&o)) {
             (other.grid, other.cell, other.turn, other.tries) = (old.0, old.1, turn, 0);
+            other.extra = was_extra;
         }
         for h in [Some(handle), other].into_iter().flatten() {
             self.note(layout, h);
@@ -131,29 +133,29 @@ impl Engine {
         cells.into_iter().map(|c| (c, grid.rect(c, area, columns))).collect()
     }
 
-    fn follow_grid_changes(&mut self, layout: &Layout) {
+    fn follow_grid_changes(&mut self, layout: &mut Layout) {
         let handles: Vec<Handle> = self.seats.0.keys().copied().collect();
         for h in handles {
             let Some(next) = self.seats.0.get(&h).map(|s| self.cell_after_change(layout, s)) else { continue };
             match (next, self.seats.0.get_mut(&h)) {
-                (Some(cell), Some(seat)) if cell != seat.cell => (seat.cell, seat.tries) = (cell, 0),
-                (Some(_), _) => {}
+                (Some((cell, extra)), Some(seat)) if cell != seat.cell => {
+                    (seat.cell, seat.extra, seat.tries) = (cell, extra, 0);
+                    self.note(layout, h);
+                }
+                (Some((_, extra)), Some(seat)) => seat.extra = extra,
                 (None, _) => drop(self.seats.0.remove(&h)),
+                (_, None) => {}
             }
         }
     }
 
-    /// The seat's own cell while it exists, else the merged cell that took it in, else a free one.
-    fn cell_after_change(&self, layout: &Layout, seat: &Seat) -> Option<Cell> {
+    /// The seat's own cell while it exists, else another, and whether it is in the added column. `None` without
+    /// the grid.
+    fn cell_after_change(&self, layout: &Layout, seat: &Seat) -> Option<(Cell, bool)> {
         let grid = layout.grid(seat.grid)?;
-        if Seats::exists(grid, seat.cell) {
-            return Some(seat.cell);
-        }
-        let merged = grid.owner(seat.cell);
-        if Seats::exists(grid, merged) && self.seats.is_free(grid.id, merged) {
-            return Some(merged);
-        }
-        self.seats.pick(grid, &seat.app, &seat.title)
+        let own = grid.cells().contains(&seat.cell);
+        let added = !own && seat.extra && Seats::exists(grid, seat.cell);
+        if own || added { Some((seat.cell, added)) } else { Some((self.seats.after_change(grid, seat), false)) }
     }
 
     /// A renamed window keeps its cell. One that a rule seated before it had its name goes back to its old
@@ -167,6 +169,7 @@ impl Engine {
             let Some(seat) = self.seats.0.get_mut(&w.handle) else { continue };
             seat.title.clone_from(&w.info.title);
             (seat.cell, seat.tries) = (cell, 0);
+            seat.extra &= old.is_none();
             self.note(layout, w.handle);
         }
     }
@@ -225,7 +228,10 @@ impl Engine {
     fn seat(&mut self, layout: &mut Layout, w: &Open, (grid, cell, by): (u32, Cell, SeatedBy)) {
         let (app, title) = (w.info.app.clone(), w.info.title.clone());
         let turn = self.seats.next_turn();
-        self.seats.0.insert(w.handle, Seat { grid, cell, by, app, title, turn, last: Rect::default(), tries: 0 });
+        let extra = is_added(layout, (grid, cell));
+        self.seats
+            .0
+            .insert(w.handle, Seat { grid, cell, by, app, title, turn, extra, last: Rect::default(), tries: 0 });
         self.note(layout, w.handle);
     }
 
@@ -261,6 +267,11 @@ impl Seat {
         self.last = frame;
         self.tries <= MAX_TRIES
     }
+}
+
+/// Whether a cell is in the column a full grid adds.
+fn is_added(layout: &Layout, (grid, cell): (u32, Cell)) -> bool {
+    layout.grid(grid).is_some_and(|g| cell.col >= g.cols.len())
 }
 
 fn area_of(grid: &Grid, monitors: &[Monitor]) -> Option<Rect> {

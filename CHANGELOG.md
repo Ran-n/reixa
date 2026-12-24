@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:15.000557
-+ Revised: 	2026/12/24 10:14:13.282505
++ Revised: 	2026/12/24 11:20:20.504714
 -->
 
 # Changelog
@@ -10,6 +10,13 @@ All notable changes to Reixa. The format is [Keep a Changelog](https://keepachan
 follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+### Fixed
+
+- Fixed a window dragged in Reixa's picture onto a taken cell, which still changed places with the one there instead of
+  settling on top of it.
+- Fixed a full grid growing a column again when it was given fewer columns or rows, or when taken cells were merged: the
+  windows of the cells that go settle in a free cell, or on top of the ones in the nearest.
 
 ## [0.2.0] - 2026-12-24
 

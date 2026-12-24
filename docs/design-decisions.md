@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 21:48:24.467667
-+ Revised: 	2026/12/24 10:12:32.634957
++ Revised: 	2026/12/24 11:20:20.645939
 -->
 
 # Design decisions
@@ -20,7 +20,8 @@ Reixa first put matching windows in cells by itself, and people found their wind
 from a cell's list, or matched by a rule. A drag without the key takes it out.
 
 A window dropped on a taken cell settles on top and nothing else moves. Before 0.2.0 the other window went to its old cell or a free one, and a full
-grid grew a column for it, which moved windows the user hadn't touched. What a full grid does now only concerns windows a rule brings.
+grid grew a column for it, which moved windows the user hadn't touched. What a full grid does now only concerns windows a rule brings. The windows of
+cells that are merged or taken away go to a free cell or stack too.
 
 ## 3. A thread owns the document
 

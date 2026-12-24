@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.802838
-+ Revised: 	2026/12/24 10:12:53.232759
++ Revised: 	2026/12/24 11:20:20.616043
 */
 
 use reixa_layout::{Cell, Grid, Layout, Point, Rect, Rule, WhenFull, WindowInfo};
@@ -265,6 +265,56 @@ fn a_changed_grid_finds_its_windows_new_cells() {
     d.layout.grids.clear();
     d.step();
     assert!(d.engine.seats().is_empty());
+}
+
+#[test]
+fn a_full_grid_that_loses_cells_stacks_their_windows_and_does_not_grow() {
+    let full = || {
+        let mut d = Desk::new(&["term"]);
+        for h in 1..=4 {
+            d.open(h, "term.exe", &format!("w{h}"));
+        }
+        d.step();
+        d
+    };
+    let mut d = full();
+    d.layout.grids[0].merge(at(0, 0), at(0, 1));
+    d.step();
+    assert_eq!((d.cell(1), d.cell(2)), (Some(at(0, 0)), Some(at(0, 0))));
+    assert_eq!(d.window(4).frame, Rect::new(500, 500, 1000, 1000));
+    let mut d = full();
+    d.layout.grids[0].resize(2, 1);
+    d.step();
+    assert_eq!((d.cell(2), d.cell(4), d.window(1).frame), (Some(at(0, 0)), Some(at(1, 0)), Rect::new(0, 0, 1000, 500)));
+    d.engine = Engine::default();
+    d.step();
+    assert_eq!((d.cell(2), d.cell(4)), (Some(at(0, 0)), Some(at(1, 0))), "also after a restart");
+}
+
+#[test]
+fn an_added_column_becomes_the_grids_own() {
+    let mut d = Desk::new(&["term"]);
+    for h in 1..=5 {
+        d.open(h, "term.exe", &format!("w{h}"));
+    }
+    d.step();
+    d.layout.grids[0].resize(2, 3);
+    d.step();
+    d.layout.grids[0].resize(2, 2);
+    d.step();
+    assert_eq!((d.cell(5), d.window(1).frame.width()), (Some(at(0, 1)), 500));
+}
+
+#[test]
+fn a_window_moved_into_the_added_column_keeps_it() {
+    let mut d = Desk::new(&["term"]);
+    for h in 1..=5 {
+        d.open(h, "term.exe", &format!("w{h}"));
+    }
+    d.step();
+    d.engine.move_to(&mut d.layout, 1, (1, at(0, 2)));
+    d.step();
+    assert_eq!((d.cell(1), d.cell(5), d.window(2).frame.width()), (Some(at(0, 2)), Some(at(0, 0)), 334));
 }
 
 #[test]

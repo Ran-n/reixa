@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:55:20.425370
-+ Revised: 	2026/12/23 17:29:38.590892
++ Revised: 	2026/12/24 11:20:20.531151
 */
 
 //! What each button, box and drag in the window does.
@@ -159,11 +159,7 @@ fn connect_drags(window: &ReixaWindow, desk: &Rc<Desk>) {
         let at = reixa_layout::Point { x: at.0, y: at.1 };
         let target = d.now.borrow().cells.iter().find(|c| c.2.contains(at)).map(|c| (c.0, c.1));
         let Some(target) = target else { return };
-        d.keeper.change(Undo::Not, move |doc, engine| {
-            if let Some(layout) = doc.layout_mut() {
-                engine.move_to(layout, handle, target);
-            }
-        });
+        d.keeper.fill(target, Some(handle));
     });
     let d = Rc::clone(desk);
     window.on_move_line(move |grid, upright, line, x, y| {

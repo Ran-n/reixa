@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.769509
-+ Revised: 	2026/12/24 10:12:32.512813
++ Revised: 	2026/12/24 11:20:20.587509
 */
 
 use std::collections::BTreeMap;
@@ -27,6 +27,8 @@ pub struct Seat {
     pub title: String,
     /// Of the windows stacked in a cell, the one with the highest is on top.
     pub turn: u64,
+    /// In the column a full grid added, not in one of its own.
+    pub(crate) extra: bool,
     pub(crate) last: Rect,
     pub(crate) tries: u8,
 }
@@ -92,7 +94,21 @@ impl Seats {
         Self::exists(grid, place.cell).then_some(place.cell)
     }
 
-    /// Whether a cell still exists after the grid was changed.
+    /// The cell for a window whose own went when the grid was changed: the merged one that took it in, else a free
+    /// one, else the nearest, on top of who is there. The grid doesn't grow for it.
+    pub fn after_change(&self, grid: &Grid, seat: &Seat) -> Cell {
+        let merged = grid.owner(seat.cell);
+        if grid.cells().contains(&merged) {
+            return merged;
+        }
+        let free = grid.cells().into_iter().find(|c| self.is_free(grid.id, *c));
+        free.unwrap_or_else(|| {
+            let (row, col) = (seat.cell.row.min(grid.rows.len() - 1), seat.cell.col.min(grid.cols.len() - 1));
+            grid.owner(Cell { row, col })
+        })
+    }
+
+    /// Whether a cell exists, counting the column a full grid may add.
     pub fn exists(grid: &Grid, cell: Cell) -> bool {
         grid.cells().contains(&cell) || (grid.when_full == WhenFull::AddColumn && grid.extra_cells().contains(&cell))
     }
