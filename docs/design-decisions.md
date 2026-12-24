@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 21:48:24.467667
-+ Revised: 	2026/12/24 18:21:18.873663
++ Revised: 	2026/12/24 18:42:01.596956
 -->
 
 # Design decisions
@@ -43,7 +43,8 @@ checksum. The signature is checked before the download starts and again over the
 release. An installed copy updates through its installer, so shortcuts and uninstaller stay right; a portable copy replaces itself.
 
 The installer proposes all users. Each update then asks for administrator permission, which an installation for one user, still offered, never needs.
-An all-users copy replaces itself through an administrator's run, which also brings the installed-app record up to date.
+An all-users copy runs its installer through an administrator's run of Reixa, which checks the installer again first. After a no to the prompt Reixa opens
+again as it was.
 
 The updater's settings are in a file of their own: they change on the interface's thread, and the layouts belong to the keeper's.
 

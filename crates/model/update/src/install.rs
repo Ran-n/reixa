@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/09 17:10:25.614743
-+ Revised: 	2026/12/23 21:47:58.669749
++ Revised: 	2026/12/24 18:42:01.442508
 */
 
 //! Putting a verified download in place of the running program, restarting it, and clearing
@@ -84,6 +84,11 @@ pub trait Replacer: Send + Sync {
     /// already replaced program: a failure to start it means nothing was updated.
     fn installs_on_restart(&self) -> bool {
         false
+    }
+
+    /// Opens the copy that is still in place again, after a setup that couldn't be started.
+    fn reopen(&self, program: &Path, arguments: &[String]) -> io::Result<()> {
+        reixa_desktop::launch_detached(program, arguments)
     }
 }
 

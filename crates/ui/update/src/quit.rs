@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 18:35:17.459789
-+ Revised: 	2026/12/23 21:48:20.500195
++ Revised: 	2026/12/24 18:42:01.479542
 */
 
 //! Quitting: the download is cancelled and waited for, and an installed update is started after the
@@ -91,7 +91,7 @@ impl QuitPlan {
                 log::info!(target: LOG, "started the updated program");
                 Restart::Started
             }
-            Err(error) => self.restart_failed(&error),
+            Err(error) => self.restart_failed(&error, arguments),
         }
     }
 
@@ -112,14 +112,20 @@ impl QuitPlan {
     }
 
     /// A start that failed: the next start says so. An installer that never started installed
-    /// nothing, so its own sentence says that.
-    fn restart_failed(&self, error: &std::io::Error) -> Restart {
+    /// nothing, so its own sentence says that, and this copy opens again: the user may only have said no
+    /// to the administrator prompt.
+    fn restart_failed(&self, error: &std::io::Error, arguments: &[String]) -> Restart {
         log::error!(target: LOG, "the updated program couldn't be started: {error}");
         let stored = match (&self.pending, self.replacer.installs_on_restart()) {
             (Some((version, page)), true) => stored_failure(Some((version, page))),
             _ => stored_failure(None),
         };
         self.save_failure(stored);
+        if self.replacer.installs_on_restart()
+            && let Err(error) = self.replacer.reopen(&self.program, arguments)
+        {
+            log::error!(target: LOG, "this copy couldn't be opened again: {error}");
+        }
         Restart::Failed(error.to_string())
     }
 

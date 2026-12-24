@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:15.000557
-+ Revised: 	2026/12/24 18:21:18.775561
++ Revised: 	2026/12/24 18:42:01.160697
 -->
 
 # Changelog
@@ -15,6 +15,12 @@ follow [Semantic Versioning](https://semver.org/).
 
 - Changed the installer to propose installing for all users, which needs administrator permission; installing only for one
   user is still offered. A copy already installed keeps the way it was installed when it updates.
+
+### Fixed
+
+- Fixed an all-users copy replacing only its program when it updates: it now runs the installer, as a copy for one user does,
+  so the shortcuts and the uninstaller are renewed too.
+- Fixed Reixa staying closed after a no to the administrator prompt of an update: it opens again and says why.
 
 ## [0.3.0] - 2026-12-24
 

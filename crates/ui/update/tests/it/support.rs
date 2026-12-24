@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 18:35:18.633528
-+ Revised: 	2026/12/23 21:48:24.236613
++ Revised: 	2026/12/24 18:42:01.557180
 */
 
 //! The rig every test starts from: a headless window, settings in a scratch folder, a local forge
@@ -44,10 +44,10 @@ pub const PAGE: &str = "https://example.invalid/releases/1.1.0";
 pub enum Restart {
     /// the new program starts itself
     Relaunch,
-    /// an installer runs on the way out and installs
-    Setup,
     /// the restart is refused
     Refused,
+    /// an installer runs on the way out, and can't be started, as after a no to the administrator prompt
+    SetupRefused,
 }
 
 /// What a test sets the rig up with.
@@ -88,6 +88,8 @@ pub struct Recording {
     pub replaced: Mutex<Vec<String>>,
     /// the arguments of every restart
     pub restarts: Mutex<Vec<Vec<String>>>,
+    /// the arguments of every time the old copy was opened again
+    pub reopened: Mutex<Vec<Vec<String>>>,
     restart: Restart,
 }
 
@@ -101,13 +103,18 @@ impl Replacer for Recording {
     fn restart(&self, _program: &Path, arguments: &[String]) -> io::Result<()> {
         self.restarts.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(arguments.to_vec());
         match self.restart {
-            Restart::Refused => Err(io::Error::other("refused by the test")),
-            Restart::Relaunch | Restart::Setup => Ok(()),
+            Restart::Refused | Restart::SetupRefused => Err(io::Error::other("refused by the test")),
+            Restart::Relaunch => Ok(()),
         }
     }
 
     fn installs_on_restart(&self) -> bool {
-        self.restart == Restart::Setup
+        self.restart == Restart::SetupRefused
+    }
+
+    fn reopen(&self, _program: &Path, arguments: &[String]) -> io::Result<()> {
+        self.reopened.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(arguments.to_vec());
+        Ok(())
     }
 }
 
@@ -150,6 +157,7 @@ impl Rig {
             target: dir.path().join("reixa.exe"),
             replaced: Mutex::default(),
             restarts: Mutex::default(),
+            reopened: Mutex::default(),
             restart: options.restart,
         });
         let closes = Rc::new(Cell::new(0));
