@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:15.000557
-+ Revised: 	2026/12/24 11:27:28.446825
++ Revised: 	2026/12/24 11:27:48.743598
 -->
 
 # Changelog
@@ -20,6 +20,8 @@ follow [Semantic Versioning](https://semver.org/).
 
 - Fixed Windows' list of apps still showing the old version after an update of a copy installed for all users that was
   running as administrator.
+- Fixed the cells not lighting up during a drag when Windows shows only the outline of a dragged window, as over a remote
+  desktop.
 - Fixed a window dragged in Reixa's picture onto a taken cell, which still changed places with the one there instead of
   settling on top of it.
 - Fixed a full grid growing a column again when it was given fewer columns or rows, or when taken cells were merged: the

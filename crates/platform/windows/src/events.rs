@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.905742
-+ Revised: 	2026/12/23 22:16:48.162691
++ Revised: 	2026/12/24 11:40:37.870691
 */
 
 //! Drags of other programs' windows, and the global shortcuts, told as they happen.
@@ -19,9 +19,11 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     DispatchMessageW, EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZESTART, GetCursorPos, GetMessageW, GetWindowRect,
-    IsWindow, KillTimer, MSG, PostThreadMessageW, SetTimer, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_HOTKEY,
-    WM_QUIT, WM_TIMER,
+    IsWindow, KillTimer, MSG, PostThreadMessageW, SPI_GETDRAGFULLWINDOWS, SetTimer, SystemParametersInfoW,
+    WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_HOTKEY, WM_QUIT, WM_TIMER,
 };
+
+use windows_sys::core::BOOL;
 
 use crate::Edges;
 use crate::overlay::{self, Overlay};
@@ -108,9 +110,22 @@ struct Started {
     before: Edges,
     /// It was seen away from where it began, even if it is back by the time the drag ends.
     moved: bool,
+    /// Where the pointer took the window, when Windows drags only its outline: the window itself then stays where it
+    /// is until the drag ends.
+    outline_from: Option<(i32, i32)>,
 }
 
 impl Started {
+    fn new(h: HWND) -> Self {
+        let outline_from = drags_outline().then(pointer);
+        Self { handle: h as isize, before: outer(h), moved: false, outline_from }
+    }
+
+    /// Whether the window, or its outline, is being taken somewhere.
+    fn is_on_its_way(&self) -> bool {
+        self.moved || self.outline_from.is_some_and(|from| was_carried(self.before, from, pointer()))
+    }
+
     fn look(&mut self) {
         self.moved |= was_moved(self.before, outer(self.handle as HWND));
     }
@@ -195,7 +210,7 @@ fn follow_drag() {
         // SAFETY: the query has no preconditions.
         s.as_mut().filter(|s| unsafe { IsWindow(s.handle as HWND) } != 0).is_some_and(|s| {
             s.look();
-            s.moved
+            s.is_on_its_way()
         })
     });
     let wanted = moving && targets.key.is_down() && overlay::is_pointed_at(&targets.cells);
@@ -221,7 +236,7 @@ thread_local! {
 unsafe extern "system" fn on_drag(_: HWINEVENTHOOK, event: u32, h: HWND, _: i32, _: i32, _: u32, _: u32) {
     let handle = h as isize;
     if event == EVENT_SYSTEM_MOVESIZESTART {
-        STARTED.set(Some(Started { handle, before: outer(h), moved: false }));
+        STARTED.set(Some(Started::new(h)));
         // SAFETY: a timer without a window posts to this thread; it is killed when the drag ends.
         TIMER.set(unsafe { SetTimer(std::ptr::null_mut(), 0, FOLLOW, None) });
         return say(Event::DragStarted(handle));
@@ -231,14 +246,26 @@ unsafe extern "system" fn on_drag(_: HWINEVENTHOOK, event: u32, h: HWND, _: i32,
     OVERLAY.set(None);
     let started = STARTED.take().filter(|s| s.handle == handle);
     let joins = TARGETS.with_borrow(|t| t.lock().unwrap_or_else(PoisonError::into_inner).key).is_down();
-    let mut p = POINT::default();
-    // SAFETY: `p` is a valid buffer.
-    unsafe { GetCursorPos(&raw mut p) };
     let moved = started.is_some_and(|mut s| {
         s.look();
         s.moved
     });
-    say(Event::DragEnded(Drag { handle, pointer: (p.x, p.y), joins, moved }));
+    say(Event::DragEnded(Drag { handle, pointer: pointer(), joins, moved }));
+}
+
+fn pointer() -> (i32, i32) {
+    let mut p = POINT::default();
+    // SAFETY: `p` is a valid buffer.
+    unsafe { GetCursorPos(&raw mut p) };
+    (p.x, p.y)
+}
+
+/// Whether "Show window contents while dragging" is off, as it often is over a remote desktop.
+fn drags_outline() -> bool {
+    let mut whole: BOOL = 1;
+    // SAFETY: the buffer is the BOOL this query fills in.
+    unsafe { SystemParametersInfoW(SPI_GETDRAGFULLWINDOWS, 0, (&raw mut whole).cast(), 0) };
+    whole == 0
 }
 
 fn outer(h: HWND) -> Edges {
@@ -255,6 +282,18 @@ pub const fn was_moved(before: Edges, now: Edges) -> bool {
     let across = before.0 != now.0 && before.2 != now.2;
     let down = before.1 != now.1 && before.3 != now.3;
     across || down
+}
+
+/// Whether the pointer took a window from inside its frame, not from an edge, and is no longer where it took it.
+#[must_use]
+pub const fn was_carried(window: Edges, from: (i32, i32), now: (i32, i32)) -> bool {
+    const FRAME: i32 = 8;
+    const STILL: i32 = 4;
+    let inside = from.0 >= window.0 + FRAME
+        && from.0 < window.2 - FRAME
+        && from.1 >= window.1 + FRAME
+        && from.1 < window.3 - FRAME;
+    inside && ((now.0 - from.0).abs() > STILL || (now.1 - from.1).abs() > STILL)
 }
 
 impl Keys {

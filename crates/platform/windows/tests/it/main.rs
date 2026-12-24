@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:14.127604
-+ Revised: 	2026/12/23 22:16:48.417565
++ Revised: 	2026/12/24 11:40:37.908129
 */
 
 #![cfg(windows)]
@@ -64,11 +64,14 @@ fn shortcuts_are_read_as_written() {
 
 #[test]
 fn a_move_is_told_from_a_resize_and_a_click() {
-    use reixa_windows::events::was_moved;
+    use reixa_windows::events::{was_carried, was_moved};
     let before = (100, 100, 400, 300);
     assert!(was_moved(before, (150, 100, 450, 300)), "sideways only");
     assert!(was_moved(before, (4000, 200, 4450, 500)), "to a monitor with another scale");
     assert!(!was_moved(before, before), "a click on the title bar");
     assert!(!was_moved(before, (100, 100, 500, 300)), "the right edge");
     assert!(!was_moved(before, (50, 80, 400, 300)), "the top left corner");
+    assert!(was_carried(before, (200, 112), (900, 500)), "its outline, by the title bar");
+    assert!(!was_carried(before, (200, 112), (202, 113)), "a click");
+    assert!(!was_carried(before, (398, 200), (600, 200)), "the outline of a resize");
 }
