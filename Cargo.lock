@@ -4012,7 +4012,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "reixa"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "chrono",
  "clavren-client",
@@ -4039,14 +4039,14 @@ dependencies = [
 
 [[package]]
 name = "reixa-asset-name"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "reixa-update",
 ]
 
 [[package]]
 name = "reixa-desktop"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "self-replace",
  "tempfile",
@@ -4057,14 +4057,14 @@ dependencies = [
 
 [[package]]
 name = "reixa-layout"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "reixa-logging"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "jiff",
  "log",
@@ -4073,7 +4073,7 @@ dependencies = [
 
 [[package]]
 name = "reixa-network"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "thiserror 2.0.23",
  "tracing",
@@ -4082,14 +4082,14 @@ dependencies = [
 
 [[package]]
 name = "reixa-placement"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "reixa-layout",
 ]
 
 [[package]]
 name = "reixa-sign"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "minisign-verify",
  "reixa-update",
@@ -4101,7 +4101,7 @@ dependencies = [
 
 [[package]]
 name = "reixa-storage"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -4110,11 +4110,11 @@ dependencies = [
 
 [[package]]
 name = "reixa-test-forge"
-version = "0.2.0"
+version = "0.2.1"
 
 [[package]]
 name = "reixa-ui-shared"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "slint",
  "slint-build",
@@ -4122,7 +4122,7 @@ dependencies = [
 
 [[package]]
 name = "reixa-ui-texts"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "reixa-network",
  "reixa-update",
@@ -4130,7 +4130,7 @@ dependencies = [
 
 [[package]]
 name = "reixa-ui-update"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "i-slint-backend-testing",
  "jiff",
@@ -4149,7 +4149,7 @@ dependencies = [
 
 [[package]]
 name = "reixa-update"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "base64",
  "blake2",
@@ -4170,7 +4170,7 @@ dependencies = [
 
 [[package]]
 name = "reixa-windows"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "windows-sys 0.61.2",
 ]
