@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/10 08:19:51.743531
-+ Revised: 	2026/12/24 22:25:33.097501
++ Revised: 	2026/12/24 23:34:00.274295
 */
 
 //! Choosing how the program is replaced: directly, or through the administrator's copy of this
@@ -12,9 +12,8 @@ use std::path::Path;
 
 use reixa_desktop::sibling;
 
-use crate::install::reason::{Note, take_note};
+use crate::install::reason::{Note, read_note};
 use crate::install::{InstallError, Staged};
-use crate::registration::InstalledFor;
 
 /// The helper's argument: `reixa --replace-installed <download>`. The download's signature
 /// and the program are found by the helper itself, so nothing else is passed.
@@ -38,25 +37,14 @@ pub enum Route {
     Elevated,
 }
 
-/// Chooses the route from the write probe. Only "access denied" means an administrator is needed;
+/// Chooses a portable copy's route from the write probe (an installed copy's follows from its record: one user's own is
+/// direct, one for all users elevated). Only "access denied" means an administrator is needed;
 /// any other failure is returned as it is, so it is reported rather than hidden behind a prompt.
 pub fn route(probe: io::Result<()>) -> io::Result<Route> {
     match probe {
         Ok(()) => Ok(Route::Direct),
         Err(error) if error.kind() == io::ErrorKind::PermissionDenied => Ok(Route::Elevated),
         Err(error) => Err(error),
-    }
-}
-
-/// The route for an installed copy's setup. The administrator's run installs for all users, so one user's own
-/// copy never takes it: it may be answered by another account, and it would change whose copy this is.
-pub fn setup_route(probe: io::Result<()>, installed_for: InstalledFor) -> io::Result<Route> {
-    match (route(probe)?, installed_for) {
-        (Route::Elevated, InstalledFor::OneUser) => Err(io::Error::new(
-            io::ErrorKind::PermissionDenied,
-            "this user can't write to the folder of their own copy",
-        )),
-        (way, _) => Ok(way),
     }
 }
 
@@ -78,8 +66,8 @@ fn write_fresh(path: &Path, bytes: &[u8]) -> io::Result<()> {
 }
 
 /// Runs the helper for a verified download. The download's signature is written beside it first,
-/// so the helper can check it; both files are removed or consumed afterwards. `run` starts the
-/// program with the arguments, elevated, and returns its exit code.
+/// so the helper can check it, and is removed afterwards. `run` starts the program with the
+/// arguments, elevated, and returns its exit code.
 pub fn run_elevated_replace(
     program: &Path,
     file: &dyn Staged,
@@ -93,7 +81,8 @@ pub fn run_elevated_replace(
     if let Err(error) = std::fs::remove_file(&signature) {
         tracing::warn!(target: "reixa::update", %error, "the signature copy couldn't be removed");
     }
-    let note = take_note(file.path()).unwrap_or_else(|error| {
+    let folder = program.parent().unwrap_or_else(|| Path::new(""));
+    let note = read_note(folder).unwrap_or_else(|error| {
         tracing::warn!(target: "reixa::update", %error, "the administrator's note couldn't be read");
         None
     });
@@ -130,9 +119,10 @@ pub fn elevated_outcome(result: io::Result<u32>, note: Option<Note>) -> Result<(
     }
 }
 
-/// Whether an elevated start failed because the user said no to the prompt.
+/// Whether an elevated start failed because the user said no to the prompt, or a policy says no for them.
 pub fn elevation_declined(error: &io::Error) -> bool {
-    error.raw_os_error() == Some(reixa_desktop::ERROR_CANCELLED)
+    let refusals = [reixa_desktop::ERROR_CANCELLED, reixa_desktop::ERROR_REFUSED_BY_POLICY];
+    error.raw_os_error().is_some_and(|code| refusals.contains(&code))
 }
 
 #[cfg(test)]

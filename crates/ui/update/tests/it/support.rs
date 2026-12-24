@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 18:35:18.633528
-+ Revised: 	2026/12/24 18:42:01.557180
++ Revised: 	2026/12/24 23:19:10.818997
 */
 
 //! The rig every test starts from: a headless window, settings in a scratch folder, a local forge
@@ -59,6 +59,8 @@ pub struct Options {
     pub settings: Settings,
     pub failed_setup: Option<PendingSetup>,
     pub restart: Restart,
+    /// why the verified download can't be put in place, when it can't
+    pub refusal: Option<InstallError>,
     /// the all-users copy the app found beside this one, when there is one
     pub old_copy: Option<OldCopy>,
     pub uninstall: Uninstall,
@@ -74,6 +76,7 @@ impl Options {
             settings: Settings::default(),
             failed_setup: None,
             restart: Restart::Relaunch,
+            refusal: None,
             old_copy: None,
             uninstall: Uninstall::Removed,
             elevated: ElevatedCalls::default(),
@@ -91,10 +94,14 @@ pub struct Recording {
     /// the arguments of every time the old copy was opened again
     pub reopened: Mutex<Vec<Vec<String>>>,
     restart: Restart,
+    refusal: Option<InstallError>,
 }
 
 impl Replacer for Recording {
     fn replace(&self, file: &dyn Staged) -> Result<(), InstallError> {
+        if let Some(refusal) = &self.refusal {
+            return Err(refusal.clone());
+        }
         std::fs::copy(file.path(), &self.target).map_err(|error| InstallError::Replace(error.to_string()))?;
         self.replaced.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(file.blake3().to_owned());
         Ok(())
@@ -159,6 +166,7 @@ impl Rig {
             restarts: Mutex::default(),
             reopened: Mutex::default(),
             restart: options.restart,
+            refusal: options.refusal.clone(),
         });
         let closes = Rc::new(Cell::new(0));
         let ports = Ports { replacer: replacer.clone(), closes: closes.clone(), dir: dir.path().to_owned() };

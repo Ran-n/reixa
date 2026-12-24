@@ -1,15 +1,16 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 17:10:49.010956
-+ Revised: 	2026/12/24 22:25:33.248323
++ Revised: 	2026/12/24 23:35:34.642595
 */
 
 //! An installed copy updates through its installer, so the shortcuts, the uninstaller and the
 //! installed-app record are renewed with the program. The verified setup is kept until the app
 //! closes, then run without a window; it waits for this copy to end, installs, and reopens the app
 //! as it was: with its window, or in the tray.
-//! A note left beside it says a setup was started: the setup deletes it when it finishes, so a
-//! note still there at the next start means the setup stopped part-way.
+//! A note left beside it says a setup was started: a setup of one user's deletes it when it finishes,
+//! so a note still there at the next start of the old version means the setup stopped part-way. An
+//! administrator's setup keeps its files in the program's folder and leaves that note to the app.
 
 use std::path::{Path, PathBuf};
 
@@ -56,7 +57,7 @@ pub struct SetupRun<'a> {
     pub folder: &'a Path,
     /// Setup's own log, kept for a failure.
     pub log: &'a Path,
-    /// The note the setup deletes when it finishes.
+    /// The file the setup deletes when it finishes: the note, or an administrator's setup's process id.
     pub note: &'a Path,
     pub reopen: Reopen,
     pub running: RunningCopy,
@@ -89,6 +90,13 @@ fn mode_switch(installed_for: InstalledFor) -> &'static str {
         InstalledFor::AllUsers => "/ALLUSERS",
     }
 }
+
+/// The log of an administrator's setup, in the program's own folder: another program could make a link of the user's
+/// download folder, and lead an administrator's files elsewhere.
+pub const ADMIN_LOG: &str = "reixa-update-setup.log";
+/// The process id of an administrator's setup, beside its log. The setup deletes it when it finishes; the name must
+/// equal `StartedFile` in `packaging/windows/reixa.iss`.
+pub const ADMIN_PID: &str = "reixa-setup.pid";
 
 /// The note's name in the download folder. Not a download's name, so the age-based clean-up
 /// leaves it: it is read and deleted at the next start.
@@ -126,9 +134,12 @@ impl PendingSetup {
     }
 }
 
+/// What every kept setup's name starts with.
+pub(super) const STAGED_PREFIX: &str = "reixa-update-setup-";
+
 /// The setup's download name in the download folder; downloads' age-based clean-up removes it later.
 pub fn staged_setup_name(version: &Version) -> String {
-    format!("{}setup-{version}.exe", super::DOWNLOAD_PREFIX)
+    format!("{STAGED_PREFIX}{version}.exe")
 }
 
 /// Its log's name, beside it.
@@ -196,6 +207,7 @@ mod tests {
         let version = Version::parse("1.2.0").unwrap();
         assert_eq!(staged_setup_name(&version), "reixa-update-setup-1.2.0.exe");
         assert_eq!(setup_log_name(&version), "reixa-update-setup-1.2.0.log");
+        assert!(STAGED_PREFIX.starts_with(super::super::DOWNLOAD_PREFIX), "cleaned like a download");
         assert!(!PENDING_NOTE.starts_with(super::super::DOWNLOAD_PREFIX));
     }
 }

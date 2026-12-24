@@ -1,7 +1,7 @@
 ﻿; ------------------------------------------------------------------------------
 ;+ Authors: 	Ran# <ran.hash@proton.me>
 ;+ Created: 	2026/12/02 09:11:29.644537
-;+ Revised: 	2026/12/24 19:21:13.438634
+;+ Revised: 	2026/12/25 01:24:47.629374
 ; ------------------------------------------------------------------------------
 
 ; Reixa installer: for all users, into Program Files with administrator rights. The dialog, or /CURRENTUSER,
@@ -26,8 +26,10 @@
   #define NumericVersion AppVersion
 #endif
 ; Must equal RUNNING_MUTEX in crates/platform/desktop/src/running_mark.rs; the mutex checked is
-; this name, a colon and the install folder (folder_mutex_name there).
+; this name, a colon and the install folder (folder_mutex_name there), in this session and for the whole computer (Global\).
 #define RunningMutex "reixa-running"
+; Must equal ADMIN_PID in crates/model/update/src/install/setup.rs.
+#define StartedFile "reixa-setup.pid"
 #define AppDisplayName "Reixa"
 ; Must equal KEY in crates/platform/windows/src/autostart.rs, and the entry's name the one Places::entry gives it.
 #define RunKey "Software\Microsoft\Windows\CurrentVersion\Run"
@@ -101,9 +103,13 @@ Filename: "{app}\reixa.exe"; Description: "{cm:LaunchProgram,Reixa}"; Flags: now
 Type: files; Name: "{app}\reixa.exe.old"
 Type: files; Name: "{app}\reixa.exe.new"
 Type: files; Name: "{app}\reixa.exe.probe"
-; The setup an all-users update ran, copied here by the administrator's run
-; (crates/model/update/src/install/helper/launching.rs); Windows removes it only at its next restart.
-Type: files; Name: "{app}\reixa-update-setup-*.exe"
+Type: files; Name: "{app}\reixa.exe.checked"
+; What an all-users update leaves here (crates/model/update/src/install): the setup it ran, which Windows removes only at its
+; next restart, its log, its process id, its temporary files, and why an administrator's run refused.
+Type: files; Name: "{app}\reixa-update-setup*"
+Type: files; Name: "{app}\{#StartedFile}"
+Type: files; Name: "{app}\reixa-update.reason"
+Type: filesandordirs; Name: "{app}\reixa-update-temp"
 
 ; Uninstalling removes only what was installed, and this copy's start-at-logon entry (see [Code]). Settings and logs stay in the user's data folder,
 ; %APPDATA%\Breren\reixa, which the uninstaller never touches.
@@ -111,8 +117,26 @@ Type: files; Name: "{app}\reixa-update-setup-*.exe"
 [CustomMessages]
 english.StillRunning=Reixa is running. Quit it from its tray icon (Quit), then click OK to go on, or Cancel to stop.
 galician.StillRunning=Reixa está en marcha. Péchao desde a súa icona da bandexa (Saír) e preme Aceptar para seguir, ou Cancelar para parar.
+english.Elsewhere=Reixa is open in another person's session on this computer. Quit it there, then try again.
+galician.Elsewhere=Reixa está en marcha na sesión doutra persoa neste ordenador. Péchao alí e téntao de novo.
 
 [Code]
+const
+  // WTS_INFO_CLASS, and the session this program is in.
+  WTSUserName = 5;
+  WTSDomainName = 7;
+  WTSCurrentSession = $FFFFFFFF;
+
+// Setup is a 32-bit program, so a pointer fits in a Cardinal.
+function WTSQuerySessionInformation(Server, Session: Cardinal; What: Integer; var Text, Bytes: Cardinal): Boolean;
+  external 'WTSQuerySessionInformationW@wtsapi32.dll stdcall setuponly';
+procedure WTSFreeMemory(Text: Cardinal);
+  external 'WTSFreeMemory@wtsapi32.dll stdcall setuponly';
+function CopyText(Into: String; Text: Cardinal; Room: Integer): Cardinal;
+  external 'lstrcpynW@kernel32.dll stdcall setuponly';
+function SetEnvironmentVariable(Name, Value: String): Boolean;
+  external 'SetEnvironmentVariableW@kernel32.dll stdcall setuponly';
+
 // The running mark of a copy in this folder, as the app names it (folder_mutex_name in
 // crates/platform/desktop/src/running_mark.rs): a copy running anywhere else doesn't count.
 function RunningName(const Folder: String): String;
@@ -126,6 +150,47 @@ begin
   while (Length(Path) > 0) and (Path[Length(Path)] = '/') do
     Delete(Path, Length(Path), 1);
   Result := '{#RunningMutex}:' + Path;
+end;
+
+// The same in any session: a copy for all users may be open in another person's.
+function RunningAnywhere(const Folder: String): Boolean;
+begin
+  Result := CheckForMutexes(RunningName(Folder) + ',Global\' + RunningName(Folder));
+end;
+
+// Whether the only copies open are in other sessions, where neither Setup nor --quit can close them.
+function OnlyElsewhere(const Folder: String): Boolean;
+begin
+  Result := RunningAnywhere(Folder) and not CheckForMutexes(RunningName(Folder));
+end;
+
+// What Windows says of the person whose session this is; empty when it can't say.
+function OfSession(const What: Integer): String;
+var
+  Text, Bytes: Cardinal;
+begin
+  Result := '';
+  if not WTSQuerySessionInformation(0, WTSCurrentSession, What, Text, Bytes) then
+    Exit;
+  // Room for the longest name, and the zero after it.
+  SetLength(Result, 1024);
+  CopyText(Result, Text, 1024);
+  Result := Copy(Result, 1, Pos(#0, Result) - 1);
+  WTSFreeMemory(Text);
+end;
+
+// Whether Setup runs as the person whose session this is. It doesn't when the administrator prompt was answered with
+// another account's password. Unknown counts as no, and is logged: the app then stays closed rather than open as somebody else's.
+function IsSessionUser(): Boolean;
+var
+  Name, Domain: String;
+begin
+  Name := OfSession(WTSUserName);
+  Domain := OfSession(WTSDomainName);
+  Result := (Name <> '') and (CompareText(Name, GetUserNameString) = 0)
+    and (CompareText(Domain, GetEnv('USERDOMAIN')) = 0);
+  if Name = '' then
+    Log('Whose session this is could not be told.');
 end;
 
 // Whether the app's shortcut in Folder (the Start menu's or the desktop's) is spelled as the
@@ -146,7 +211,7 @@ begin
 end;
 
 // The app's own update runs Setup with these (crates/model/update/src/install/setup.rs): /WAITQUIT=<seconds>
-// waits for the closing copy to end, /PENDING=<note> names the note to delete when Setup finishes, and
+// waits for the closing copy to end, /PENDING=<note> names the note to delete when Setup finishes (see DeleteNote), and
 // /REOPEN=window|tray says how the app comes back, and /DIR is the folder the installed copy is in.
 // A reinstall passes none of them.
 function SwitchValue(const Name: String): String;
@@ -160,13 +225,14 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Seconds, Waited, Code: Integer;
-  Name: String;
+  Folder, Name: String;
 begin
   Result := '';
-  Name := RunningName(ExpandConstant('{app}'));
+  Folder := ExpandConstant('{app}');
+  Name := RunningName(Folder);
   Seconds := StrToIntDef(SwitchValue('WAITQUIT'), 0);
   Waited := 0;
-  while (Waited < Seconds * 4) and CheckForMutexes(Name) do
+  while (Waited < Seconds * 4) and RunningAnywhere(Folder) do
   begin
     Sleep(250);
     Waited := Waited + 1;
@@ -181,13 +247,33 @@ begin
       Waited := Waited + 1;
     end;
   end;
-  if (Seconds > 0) and CheckForMutexes(Name) then
+  if OnlyElsewhere(Folder) then
+    Result := CustomMessage('Elsewhere')
+  else if (Seconds > 0) and CheckForMutexes(Name) then
     Result := 'The running copy did not close within ' + IntToStr(Seconds) + ' seconds.';
 end;
 
-procedure CurStepChanged(CurStep: TSetupStep);
+// Deletes what says that this setup is under way. With administrator rights that is only its own file in the program's
+// folder: a path given to it may lead through a folder of the user's, which any program of theirs can point elsewhere.
+// Versions up to 0.4.0 give such a path; the app removes that note itself when it next starts.
+procedure DeleteNote();
 var
   Note: String;
+begin
+  Note := SwitchValue('PENDING');
+  if Note = '' then
+    Exit;
+  if IsAdminInstallMode then
+  begin
+    if CompareText(Note, ExpandConstant('{app}\{#StartedFile}')) <> 0 then
+      Log('The update''s note is outside the program''s folder; it is left to the app: ' + Note);
+    Note := ExpandConstant('{app}\{#StartedFile}');
+  end;
+  if FileExists(Note) and not DeleteFile(Note) then
+    Log('The update''s note could not be deleted: ' + Note);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
   begin
@@ -195,12 +281,8 @@ begin
     MatchShortcutName(ExpandConstant('{autodesktop}'));
   end
   else if CurStep = ssDone then
-  begin
     // The note goes only when the install finished: a failed or stopped update leaves it for the app.
-    Note := SwitchValue('PENDING');
-    if (Note <> '') and FileExists(Note) and not DeleteFile(Note) then
-      Log('The update''s note could not be deleted: ' + Note);
-  end;
+    DeleteNote();
 end;
 
 // After the app's own update, finished or not, the app comes back on its own, in the tray when it was there.
@@ -224,6 +306,11 @@ begin
     Log('The app is still running, so it is not reopened.');
     Exit;
   end;
+  if IsAdminInstallMode and not IsSessionUser() then
+  begin
+    Log('Setup may run as another account than the session''s, so the app is not reopened: it would open as theirs.');
+    Exit;
+  end;
   ProgramPath := AddBackslash(Folder) + 'reixa.exe';
   if not FileExists(ProgramPath) then
   begin
@@ -238,6 +325,9 @@ begin
   // the app directly, as the environment it was given (the installer test's scratch settings) needs.
   if IsAdminInstallMode then
   begin
+    // The administrator's run gave this setup a temporary folder in the program's, which the app must not get.
+    SetEnvironmentVariable('TMP', ExpandConstant('{localappdata}\Temp'));
+    SetEnvironmentVariable('TEMP', ExpandConstant('{localappdata}\Temp'));
     if not Exec(ExpandConstant('{win}\explorer.exe'), '"' + ProgramPath + '"', '', SW_SHOWNORMAL, ewNoWait, Code) then
       Log('The app could not be reopened: ' + SysErrorMessage(Code));
   end
@@ -249,13 +339,16 @@ end;
 // first. A silent uninstall stops (exit code 1) rather than leave half the files behind.
 function InitializeUninstall(): Boolean;
 var
-  Name: String;
+  Folder, Told: String;
 begin
   Result := True;
-  Name := RunningName(ExpandConstant('{app}'));
-  while CheckForMutexes(Name) do
+  Folder := ExpandConstant('{app}');
+  while RunningAnywhere(Folder) do
   begin
-    if SuppressibleMsgBox(CustomMessage('StillRunning'), mbError, MB_OKCANCEL, IDCANCEL) = IDCANCEL then
+    Told := CustomMessage('StillRunning');
+    if OnlyElsewhere(Folder) then
+      Told := CustomMessage('Elsewhere');
+    if SuppressibleMsgBox(Told, mbError, MB_OKCANCEL, IDCANCEL) = IDCANCEL then
     begin
       Result := False;
       Exit;

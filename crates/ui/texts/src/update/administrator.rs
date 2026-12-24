@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 19:14:41.890338
-+ Revised: 	2026/12/23 21:48:17.914814
++ Revised: 	2026/12/24 23:35:34.716397
 */
 
 //! The administrator's copy's reasons, as one sentence each for the banner.
@@ -20,6 +20,9 @@ pub(super) fn helper_reason(language: Language, reason: HelperReason) -> &'stati
 /// The sentence for a reason in English and Galician, in that order.
 fn sentences(reason: HelperReason) -> [&'static str; 2] {
     match reason {
+        HelperReason::Refused => {
+            ["the download couldn't be read safely", "non se puido ler a descarga de forma segura"]
+        }
         HelperReason::Unsigned => [
             "the download isn't signed with Reixa's release key",
             "a descarga non está asinada coa chave de publicación de Reixa",
@@ -41,6 +44,9 @@ fn sentences(reason: HelperReason) -> [&'static str; 2] {
             "the installed-app record couldn't be updated",
             "non se puido actualizar o rexistro da aplicación instalada",
         ],
+        HelperReason::Busy => {
+            ["another installer of Reixa is still running", "aínda está en marcha outro instalador de Reixa"]
+        }
         HelperReason::Setup => ["the installer couldn't be started", "non se puido iniciar o instalador"],
     }
 }

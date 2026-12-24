@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 21:48:24.467667
-+ Revised: 	2026/12/24 18:42:01.596956
++ Revised: 	2026/12/24 23:47:31.707062
 -->
 
 # Design decisions
@@ -43,12 +43,26 @@ checksum. The signature is checked before the download starts and again over the
 release. An installed copy updates through its installer, so shortcuts and uninstaller stay right; a portable copy replaces itself.
 
 The installer proposes all users. Each update then asks for administrator permission, which an installation for one user, still offered, never needs.
-An all-users copy runs its installer through an administrator's run of Reixa, which checks the installer again first. After a no to the prompt Reixa opens
-again as it was.
+An all-users copy, known by the installer's record, runs its installer through an administrator's run of Reixa. The prompt comes while Reixa is still
+open, so a no changes nothing; after a yes the installer waits for Reixa to close.
+
+The administrator's run trusts nothing of the user's. Any program of the user's can turn their folders into links, or swap a file after it was checked, and so
+lead an administrator elsewhere. So the download and its signature are each read once into memory, and only checked bytes are written. Everything the run and
+its installer write goes in Reixa's own folder: the installer, its log, its process id, the reason for a refusal and the installer's temporary files (Inno Setup
+unpacks its second stage into the temporary folder and runs it from there). The user's download folder is only read. The app's own note there is written
+and deleted by the app, without rights; an installer started by 0.4.0 or older is given that note's path and leaves it alone too.
+
+A folder that every user may write to protects none of this: an all-users copy belongs in Program Files, where the installer puts it.
+
+A running copy holds a mark in its session and one for the whole computer, so the installer and the uninstaller also see a copy open in another person's
+session, which they can't close. When the prompt was answered with another account's password, the installer doesn't reopen Reixa, which would open as that account's.
 
 The updater's settings are in a file of their own: they change on the interface's thread, and the layouts belong to the keeper's.
 
-Known limits: no Windows code signature, no way back to an older version, and an all-users copy comes back with its window open after an update.
+Known limits: no Windows code signature, no way back to an older version, and an all-users copy comes back with its window open after an update. An installer or
+uninstaller run as an administrator by hand, or the uninstaller that **Remove the old copy** starts, still unpacks itself into the user's temporary folder,
+as every Inno Setup one does. An update from 0.4.0 or
+older runs that version's administrator's part. Another user of the computer can make a mark of the same name and so hold up an update or an uninstall.
 
 ## 6. The licence
 

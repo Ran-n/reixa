@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 18:35:18.264778
-+ Revised: 	2026/12/24 18:42:01.518152
++ Revised: 	2026/12/24 23:34:00.509714
 */
 
 //! The flows against a local forge with a signed release: checks and their answers, the download
@@ -10,6 +10,7 @@
 use reixa_test_forge::Reply;
 use reixa_ui_update::Restart;
 use reixa_ui_update::rules::{CheckOrigin, Phase, Problem};
+use reixa_update::InstallError;
 
 use crate::support::{Options, Restart as Relaunch, Rig, Serve, WAIT};
 
@@ -135,6 +136,22 @@ fn a_refused_checksum_installs_nothing_and_says_so() {
     assert_eq!(rig.replacer.replaced.lock().expect("the list").len(), 0);
     assert_eq!(rig.closes.get(), 0);
     assert_eq!(rig.forge.hits("/dl/bin"), 0, "not one byte of the program was requested");
+}
+
+#[test]
+fn a_no_to_the_administrator_prompt_leaves_the_app_open_and_says_so() {
+    let mut options = Options::serving(Serve::Newer);
+    options.refusal = Some(InstallError::NoPermission);
+    let rig = Rig::with(options);
+    check(&rig, CheckOrigin::User);
+    rig.updater.update_and_restart();
+    rig.updater.wait_for_work(WAIT);
+    assert_eq!(rig.closes.get(), 0, "nothing asks the window to close");
+    assert_eq!(rig.updater.phase(), Phase::Idle);
+    let told = rig.updater.problem();
+    assert!(matches!(told, Some(Problem::Replace { error: InstallError::NoPermission, .. })), "{told:?}");
+    let finished = rig.updater.quit().finish(&[]);
+    assert!(matches!(finished, Restart::NotNeeded), "{finished:?}");
 }
 
 #[test]

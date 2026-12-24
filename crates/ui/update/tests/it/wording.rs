@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 18:35:18.750564
-+ Revised: 	2026/12/23 21:48:23.519462
++ Revised: 	2026/12/24 23:35:34.752846
 */
 
 //! The sentences in each language: every placeholder filled, the system's own words never shown,
@@ -71,6 +71,18 @@ fn problem_lines(language: Language) -> Vec<String> {
             language,
             "C:/app/reixa.exe",
             &InstallError::Administrator { reason: Some(HelperReason::Setup), detail: "x".to_owned() },
+            page,
+        ),
+        words::replace_failed(
+            language,
+            "C:/app/reixa.exe",
+            &InstallError::Administrator { reason: Some(HelperReason::Refused), detail: "x".to_owned() },
+            page,
+        ),
+        words::replace_failed(
+            language,
+            "C:/app/reixa.exe",
+            &InstallError::Administrator { reason: Some(HelperReason::Busy), detail: "x".to_owned() },
             page,
         ),
         words::setup_stopped(language, version, "C:/cache/setup.log", page),

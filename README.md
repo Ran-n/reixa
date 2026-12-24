@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:52.674162
-+ Revised: 	2026/12/24 18:21:18.829550
++ Revised: 	2026/12/24 23:19:08.524151
 -->
 
 <div align="center">
@@ -62,7 +62,8 @@ Reixa is for Windows 10 (version 1809) or newer, 64-bit. Get it from the
 | `reixa-X.Y.Z-windows-x86_64-portable.exe` | The portable version: one file that runs from wherever you put it. |
 
 Reixa needs a licence key; its first screen links to the page that says how to get one. It offers new versions by
-itself and installs them when you say so. Your layouts are kept when you update and when you uninstall.
+itself and installs them when you say so. A copy installed for everyone asks for
+administrator permission each time. Your layouts are kept when you update and when you uninstall.
 
 > [!NOTE]
 > Reixa isn't code-signed for Windows, so SmartScreen may warn that the publisher is unknown. Choose **More info**, then

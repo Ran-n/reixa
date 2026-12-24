@@ -1,27 +1,28 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/10 09:24:06.466993
-+ Revised: 	2026/12/23 21:48:01.280831
++ Revised: 	2026/12/24 23:35:34.603532
 */
 
-//! The administrator's note: one line in `<download>.reason`, written by the helper when it stops
-//! with exit code 1 or 3, read and deleted by the app. The file sits in the user's folder, so the
-//! app treats it as untrusted: it is size-capped, only its first line is used, and only a known
-//! code is turned into a translated sentence. The detail is for the log.
+//! The administrator's note: one line in the program's own folder, written by the helper when it
+//! stops with exit code 1 or 3, and read by the app. It never goes to the user's download folder,
+//! which another program could turn into a link. The app can't delete it, so the helper removes the
+//! last one as it starts. The app still treats it as untrusted: it is size-capped, only its first
+//! line is used, and only a known code is turned into a translated sentence. The detail is for the log.
 
-use std::io::{Read, Write};
+use std::io::{self, Read, Write};
 use std::path::Path;
 
-use reixa_desktop::sibling;
-
-/// The note's file name suffix, added to the download's name.
-pub const NOTE_SUFFIX: &str = ".reason";
+/// The note's file name, in the program's folder.
+pub const REASON_NOTE: &str = "reixa-update.reason";
 /// The most the app reads from a note; a longer file is cut off.
 const NOTE_LIMIT: u64 = 512;
 
 /// Why the helper stopped, as a stable code the app can translate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HelperReason {
+    /// The download isn't a plain file of the update folder.
+    Refused,
     /// The signature isn't from a trusted release key, or isn't readable.
     Unsigned,
     /// The signed statement names another file, another version, or isn't a statement.
@@ -34,6 +35,8 @@ pub enum HelperReason {
     ReplaceFailed,
     /// The program was replaced, but the all-users record wasn't brought to the new version.
     Record,
+    /// The setup of an earlier update is still running.
+    Busy,
     /// The setup couldn't be copied beside the program, or couldn't be started.
     Setup,
 }
@@ -41,24 +44,28 @@ pub enum HelperReason {
 impl HelperReason {
     pub fn code(self) -> &'static str {
         match self {
+            HelperReason::Refused => "refused",
             HelperReason::Unsigned => "unsigned",
             HelperReason::WrongStatement => "wrong-statement",
             HelperReason::NotNewer => "not-newer",
             HelperReason::Checksum => "checksum",
             HelperReason::ReplaceFailed => "replace-failed",
             HelperReason::Record => "record",
+            HelperReason::Busy => "busy",
             HelperReason::Setup => "setup",
         }
     }
 
     pub fn from_code(code: &str) -> Option<HelperReason> {
         [
+            HelperReason::Refused,
             HelperReason::Unsigned,
             HelperReason::WrongStatement,
             HelperReason::NotNewer,
             HelperReason::Checksum,
             HelperReason::ReplaceFailed,
             HelperReason::Record,
+            HelperReason::Busy,
             HelperReason::Setup,
         ]
         .into_iter()
@@ -73,31 +80,31 @@ pub struct Note {
     pub detail: String,
 }
 
-/// Writes the note beside the download, into a file created fresh: whatever stood at its name (a
-/// note left by an interrupted run, or a link) is removed first, never written through.
-pub fn write_note(download: &Path, reason: HelperReason, detail: &str) -> std::io::Result<()> {
-    let mut file = reixa_desktop::create_fresh(&sibling(download, NOTE_SUFFIX))?;
+/// Writes the note into the program's folder, as a file created fresh.
+pub fn write_note(folder: &Path, reason: HelperReason, detail: &str) -> io::Result<()> {
+    let mut file = reixa_desktop::create_fresh(&folder.join(REASON_NOTE))?;
     // One line: control characters in the detail become spaces; the separator is written by us.
     let detail: String = detail.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
     writeln!(file, "{}\t{detail}", reason.code())
 }
 
-/// Reads the note beside the download and deletes it. `None` when there is none; an error when it
-/// can't be read (the caller logs it: see `install::elevation`). A note that was read but couldn't
-/// be deleted is still given, and the failed delete logged.
-pub fn take_note(download: &Path) -> std::io::Result<Option<Note>> {
-    let path = sibling(download, NOTE_SUFFIX);
-    let mut bytes = Vec::new();
-    let read = match std::fs::File::open(&path) {
-        Ok(file) => file.take(NOTE_LIMIT).read_to_end(&mut bytes).map(drop),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(error) => Err(error),
-    };
-    // Removed whether or not it could be read, so a bad note never outlives its update.
-    if let Err(error) = std::fs::remove_file(&path) {
-        tracing::warn!(target: "reixa::update", %error, "the administrator's note couldn't be removed");
+/// Removes the note of an earlier run, so that it is never read as this one's.
+pub fn clear_note(folder: &Path) -> io::Result<()> {
+    match std::fs::remove_file(folder.join(REASON_NOTE)) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
     }
-    read?;
+}
+
+/// Reads the note in the program's folder. `None` when there is none; an error when it can't be read
+/// (the caller logs it: see `install::elevation`).
+pub fn read_note(folder: &Path) -> io::Result<Option<Note>> {
+    let mut bytes = Vec::new();
+    match std::fs::File::open(folder.join(REASON_NOTE)) {
+        Ok(file) => file.take(NOTE_LIMIT).read_to_end(&mut bytes)?,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error),
+    };
     // Lossy: the cap can cut a character in two, which must not cost the reason code before it.
     Ok(parse_note(&String::from_utf8_lossy(&bytes)))
 }
@@ -119,12 +126,14 @@ mod tests {
     #[test]
     fn codes_round_trip() {
         for reason in [
+            HelperReason::Refused,
             HelperReason::Unsigned,
             HelperReason::WrongStatement,
             HelperReason::NotNewer,
             HelperReason::Checksum,
             HelperReason::ReplaceFailed,
             HelperReason::Record,
+            HelperReason::Busy,
             HelperReason::Setup,
         ] {
             assert_eq!(HelperReason::from_code(reason.code()), Some(reason));
@@ -140,59 +149,34 @@ mod tests {
     }
 
     #[test]
-    fn a_note_is_written_and_taken_once() {
+    fn a_note_replaces_the_last_one_and_is_cleared() {
         let folder = tempfile::tempdir().unwrap();
-        let download = folder.path().join("reixa-update-x");
-        std::fs::write(&download, b"x").unwrap();
-        // A note an interrupted run left behind is replaced, not a reason for the new one to fail.
-        write_note(&download, HelperReason::Record, "left from before").unwrap();
-        write_note(&download, HelperReason::Checksum, "the copy\tdidn't\nmatch").unwrap();
-        let note = take_note(&download).unwrap().unwrap();
+        clear_note(folder.path()).expect("nothing to clear is fine");
+        write_note(folder.path(), HelperReason::Record, "left from before").unwrap();
+        write_note(folder.path(), HelperReason::Checksum, "the copy\tdidn't\nmatch").unwrap();
+        let note = read_note(folder.path()).unwrap().unwrap();
         assert_eq!(note.reason, Some(HelperReason::Checksum));
         assert_eq!(note.detail, "the copy didn't match");
-        assert!(!sibling(&download, NOTE_SUFFIX).exists());
-        assert_eq!(take_note(&download).unwrap(), None);
+        clear_note(folder.path()).unwrap();
+        assert_eq!(read_note(folder.path()).unwrap(), None);
     }
 
     #[test]
     fn a_long_note_cut_inside_a_character_still_gives_its_reason() {
         let folder = tempfile::tempdir().unwrap();
-        let download = folder.path().join("reixa-update-x");
         // "checksum" + tab is 9 bytes; 251 two-byte characters put a cut at byte 512 mid-character.
-        write_note(&download, HelperReason::Checksum, &"é".repeat(300)).unwrap();
-        let note = take_note(&download).unwrap().unwrap();
+        write_note(folder.path(), HelperReason::Checksum, &"é".repeat(300)).unwrap();
+        let note = read_note(folder.path()).unwrap().unwrap();
         assert_eq!(note.reason, Some(HelperReason::Checksum));
-        assert!(!sibling(&download, NOTE_SUFFIX).exists());
-    }
-
-    #[cfg(windows)]
-    #[test]
-    fn a_note_that_cant_be_removed_still_gives_its_reason() {
-        use std::os::windows::fs::OpenOptionsExt;
-        const FILE_SHARE_READ: u32 = 1;
-        let folder = tempfile::tempdir().unwrap();
-        let download = folder.path().join("reixa-update-x");
-        write_note(&download, HelperReason::Checksum, "the copy didn't match").unwrap();
-        // Held open without sharing deletion, so the note can be read but not removed.
-        let held = std::fs::OpenOptions::new()
-            .read(true)
-            .share_mode(FILE_SHARE_READ)
-            .open(sibling(&download, NOTE_SUFFIX))
-            .unwrap();
-        let note = take_note(&download).unwrap().unwrap();
-        assert_eq!(note.reason, Some(HelperReason::Checksum));
-        assert!(sibling(&download, NOTE_SUFFIX).exists(), "the held note couldn't go");
-        drop(held);
     }
 
     #[test]
     fn a_file_planted_at_the_note_name_is_never_written_through() {
         let folder = tempfile::tempdir().unwrap();
-        let download = folder.path().join("reixa-update-x");
         let outside = folder.path().join("elsewhere.txt");
         std::fs::write(&outside, b"keep").unwrap();
-        std::fs::hard_link(&outside, sibling(&download, NOTE_SUFFIX)).unwrap();
-        write_note(&download, HelperReason::Checksum, "detail").unwrap();
+        std::fs::hard_link(&outside, folder.path().join(REASON_NOTE)).unwrap();
+        write_note(folder.path(), HelperReason::Checksum, "detail").unwrap();
         assert_eq!(std::fs::read(&outside).unwrap(), b"keep");
     }
 }

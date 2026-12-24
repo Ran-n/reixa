@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 18:35:19.902833
-+ Revised: 	2026/12/23 21:47:55.387692
++ Revised: 	2026/12/24 23:19:08.702590
 */
 
 //! The administrator's run, `reixa --replace-installed <download>`, handled in `main` before any
@@ -12,7 +12,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use reixa_desktop::{StdOps, launch_detached_pid};
+use reixa_desktop::{StdOps, launch_detached_with_temp};
 use reixa_update::signature::built_in_keys;
 use reixa_update::{Build, HelperPorts, Scene, SetupLauncher, Trust, build, current_version, run_helper};
 
@@ -23,8 +23,8 @@ use super::record::WindowsRecord;
 struct DetachedSetup;
 
 impl SetupLauncher for DetachedSetup {
-    fn launch(&self, program: &Path, arguments: &[String]) -> io::Result<u32> {
-        launch_detached_pid(program, arguments)
+    fn launch(&self, program: &Path, arguments: &[String], temp: &Path) -> io::Result<u32> {
+        launch_detached_with_temp(program, arguments, temp)
     }
 }
 

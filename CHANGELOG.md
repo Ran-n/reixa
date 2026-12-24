@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:15.000557
-+ Revised: 	2026/12/24 22:25:32.899048
++ Revised: 	2026/12/25 01:24:47.446704
 -->
 
 # Changelog
@@ -11,8 +11,29 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- Fixed the administrator's part of an all-users update working in the user's own folders, where another of the user's programs
+  could have misused its rights. It now keeps its files, the installer's temporary ones included, in Reixa's own folder, writes only
+  what it has checked, and changes nothing in the user's. Updating from 0.4.0 or older still goes through the old version's part once;
+  installing the new version by hand avoids it.
+
+### Changed
+
+- Changed an all-users update to ask for administrator permission before Reixa closes, so a no leaves it open as it was.
+- Changed an all-users copy to always update with administrator permission, even where the user may write to its folder.
+
 ### Fixed
 
+- Fixed the installer and the uninstaller not noticing a Reixa open in another person's session: they now stop and say so.
+- Fixed a portable copy taking the note of an installed copy's update as its own, and saying that its installer had stopped.
+- Fixed Reixa saying that an update's installer had stopped while it was still running with another account's rights.
+- Fixed an update starting while the installer of an earlier one was still running, which could break it: it is refused, and Reixa
+  says why.
+- Fixed an update waiting behind an error box of Windows' when administrator permission is refused by a rule of the computer: Reixa
+  now says so itself.
+- Fixed Reixa opening as the administrator after an update approved with another account's password: it stays closed, and the
+  user opens it. The same when Windows can't say whose session it is.
 - Fixed an update taking a copy installed for one user as one for all users on a computer that has both: the installer is now
   told which copy it updates.
 

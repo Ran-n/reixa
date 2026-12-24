@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 21:47:54.904793
-+ Revised: 	2026/12/23 23:11:55.588453
++ Revised: 	2026/12/24 23:35:34.198774
 */
 
 //! One run of the app: the start, the tray and the window, and the clean end. Reixa lives in the tray; its
@@ -111,8 +111,7 @@ fn claim(places: &Places, arguments: &[String]) -> Option<Instance> {
 
 fn live(places: &Places, instance: Instance, arguments: &[String]) -> Result<(), Box<dyn Error>> {
     // for the installer, which sees that this copy runs; held until the process ends
-    let _mark = reixa_desktop::RunningMark::hold()
-        .inspect_err(|error| log::warn!("the installer won't see that this copy runs: {error}"));
+    let _mark = reixa_desktop::RunningMark::hold();
     reixa_windows::use_real_pixels();
     places.bring_old_layouts();
     let (document, first_time) = load(places)?;

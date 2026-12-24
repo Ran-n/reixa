@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/10 09:24:06.744056
-+ Revised: 	2026/12/23 21:48:01.697707
++ Revised: 	2026/12/24 23:19:09.894189
 */
 
 //! The fixtures the helper tests share: a program folder, an update folder, a download, the test
@@ -14,6 +14,7 @@ use std::path::PathBuf;
 use reixa_desktop::{StdOps, sibling};
 
 use super::super::*;
+use crate::install::reason::REASON_NOTE;
 use crate::signature::SecretKey;
 use crate::signature::hashes::digest;
 use crate::signature::minisign::{sign, statement};
@@ -61,10 +62,14 @@ impl InstallRecord for Fake {
 pub struct FakeSetup {
     pub launched: RefCell<Vec<(PathBuf, Vec<String>)>>,
     pub fail: bool,
+    /// The temporary folder it was given, and whether it was there and empty.
+    pub temp: RefCell<Option<(PathBuf, bool)>>,
 }
 
 impl SetupLauncher for FakeSetup {
-    fn launch(&self, program: &Path, arguments: &[String]) -> io::Result<u32> {
+    fn launch(&self, program: &Path, arguments: &[String], temp: &Path) -> io::Result<u32> {
+        let empty = std::fs::read_dir(temp).is_ok_and(|mut files| files.next().is_none());
+        *self.temp.borrow_mut() = Some((temp.to_path_buf(), empty));
         self.launched.borrow_mut().push((program.to_path_buf(), arguments.to_vec()));
         if self.fail { Err(io::Error::other("the program won't start")) } else { Ok(4242) }
     }
@@ -137,10 +142,21 @@ impl World {
         vec![self.key.public()]
     }
 
-    /// The reason code the helper left beside the download, if any.
+    /// The reason code the helper left in the program's folder, if any.
     pub fn note_code(&self) -> Option<String> {
-        let text = std::fs::read_to_string(sibling(&self.download, ".reason")).ok()?;
+        let text = std::fs::read_to_string(self.program.with_file_name(REASON_NOTE)).ok()?;
         text.split('\t').next().map(str::to_owned)
+    }
+
+    /// Everything in the user's download folder: each file's name and bytes, in order.
+    pub fn downloads(&self) -> Vec<(String, Vec<u8>)> {
+        let mut files: Vec<_> = std::fs::read_dir(&self.folder)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .map(|path| (path.file_name().unwrap().to_string_lossy().into_owned(), std::fs::read(&path).unwrap()))
+            .collect();
+        files.sort();
+        files
     }
 
     pub fn program_bytes(&self) -> Vec<u8> {

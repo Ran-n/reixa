@@ -1,7 +1,7 @@
 <#
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 09:12:32.150000
-+ Revised: 	2026/12/24 19:21:13.580368
++ Revised: 	2026/12/24 23:19:11.748083
 #>
 
 # Tests the Windows setup silently: refuses to run while Reixa is installed on this account, then installs,
@@ -9,7 +9,8 @@
 # renew the shortcut spelling, delete the note, reopen the app; and give up on a copy that doesn't close), refuses
 # to uninstall a running copy, and uninstalls, checking that nothing is left. That copy is this user's alone; only its
 # first install says so, so the later runs also show that Setup keeps the mode. With administrator rights it then installs
-# as a new user would, for all users, and uninstalls that.
+# as a new user would, for all users: that setup stops while a copy is open in another session (a mark for the whole computer
+# stands for it), leaves the note an older version put in the user's folder, and uninstalls with all an update left.
 #
 #   powershell -File packaging\windows\test-installer.ps1 [-Installer <setup.exe>]
 #
@@ -82,13 +83,18 @@ function Invoke-Uninstall {
     (Start-Process -FilePath $uninstaller -ArgumentList $silent -Wait -PassThru).ExitCode
 }
 
+# The running mark's name of a copy in $folder.
+function Get-MarkName([string]$folder) {
+    # A-Z only, as Inno Setup's Lowercase and the app's to_ascii_lowercase do.
+    $lower = [regex]::Replace($folder, '[A-Z]', { param($m) $m.Value.ToLowerInvariant() })
+    'reixa-running:' + $lower.Replace('\', '/').Replace(',', ';').TrimEnd('/')
+}
+
 # Whether the running mark of a copy in the scratch folder exists: the mutex the uninstaller and Setup check
 # (folder_mutex_name in crates/platform/desktop/src/running_mark.rs). A copy running elsewhere has another name.
 function Test-RunningMark {
-    # A-Z only, as Inno Setup's Lowercase and the app's to_ascii_lowercase do.
-    $folder = [regex]::Replace($installDir, '[A-Z]', { param($m) $m.Value.ToLowerInvariant() }).Replace('\', '/').Replace(',', ';').TrimEnd('/')
     # SYNCHRONIZE access is enough to see that it exists.
-    $handle = [Win32.Mutex]::OpenMutexW(0x00100000, $false, "reixa-running:$folder")
+    $handle = [Win32.Mutex]::OpenMutexW(0x00100000, $false, (Get-MarkName $installDir))
     if ($handle -eq [IntPtr]::Zero) { return $false }
     [Win32.Mutex]::CloseHandle($handle) | Out-Null
     $true
@@ -173,6 +179,28 @@ function Test-AllUsers {
         Assert-That ((Get-ItemProperty $AllUsersKey).DisplayVersion -eq $version) 'the all-users record has another version'
         Assert-That (-not (Test-Path $UninstallKey)) 'an all-users install wrote this user''s record'
         Assert-That (Test-Path $shortcut) "$shortcut is missing"
+
+        # Without /DIR, so that Setup doesn't open the app, which would use the real settings.
+        Set-Content -Path $note -Value 'pending'
+        Set-Content -Path (Join-Path $folder 'reixa-setup.pid') -Value '1'
+        Invoke-Setup ($silent + "`"/PENDING=$note`"") $Installer
+        Assert-That (Test-Path $note) 'an administrator''s setup deleted a file in the user''s folder'
+        Assert-That (-not (Test-Path (Join-Path $folder 'reixa-setup.pid'))) 'setup left its process id'
+        Remove-Item $note
+
+        $elsewhere = New-Object Threading.Mutex($false, "Global\$(Get-MarkName $folder)")
+        try {
+            $setup = Start-Process -FilePath $Installer -ArgumentList $silent -Wait -PassThru
+            Assert-That ($setup.ExitCode -ne 0) 'setup went on although a copy was open in another session'
+            $remover = Start-Process -FilePath (Join-Path $folder 'unins000.exe') -ArgumentList $silent -Wait -PassThru
+            Assert-That ($remover.ExitCode -ne 0) 'the uninstaller went on although a copy was open in another session'
+        }
+        finally { $elsewhere.Dispose() }
+
+        foreach ($left in 'reixa-update-setup.log', 'reixa-setup.pid', 'reixa-update.reason', 'reixa.exe.checked') {
+            Set-Content -Path (Join-Path $folder $left) -Value 'left by an all-users update'
+        }
+        New-Item -ItemType Directory (Join-Path $folder 'reixa-update-temp\is-LEFT.tmp') | Out-Null
     }
     finally {
         $remover = Join-Path $folder 'unins000.exe'

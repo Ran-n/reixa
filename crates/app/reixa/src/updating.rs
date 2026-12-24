@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 18:35:19.501439
-+ Revised: 	2026/12/24 22:25:32.937411
++ Revised: 	2026/12/24 23:35:34.240875
 */
 
 //! The updater's concrete pieces for Reixa: HTTPS, the program swap (`replacer`) or, for an
@@ -52,6 +52,7 @@ pub fn services(cache: &Path, copy: Copy) -> UpdateServices {
     let program = scratch.clone().unwrap_or_else(program_path);
     let downloads = download_folder(cache);
     let installed = scratch.is_none().then(|| installed_copy(&program)).flatten();
+    let home = installed.and(program.parent());
     let form = if installed.is_some() { Form::Setup } else { Form::Portable };
     let replacer = replacer(scratch, installed, &program, &downloads);
     let sources = SourceUrls::current();
@@ -63,7 +64,7 @@ pub fn services(cache: &Path, copy: Copy) -> UpdateServices {
         keys: trusted_keys(),
         build: build(),
         form,
-        failed_setup: setup::failed_setup(&downloads, &current),
+        failed_setup: setup::failed_setup(&downloads, home, &current),
         current,
         download_folder: downloads,
         replacer,
@@ -118,24 +119,22 @@ fn program_path() -> PathBuf {
     })
 }
 
-/// The program's folder, and whom it is installed for, when it is the copy the installer put in place.
-fn installed_copy(program: &Path) -> Option<(PathBuf, InstalledFor)> {
-    let folder = program.parent()?;
-    let whom = installed_for(folder, &WindowsRecord::per_user(), &WindowsRecord::all_users())?;
-    Some((folder.to_owned(), whom))
+/// Whom the program is installed for, when it is the copy the installer put in place.
+fn installed_copy(program: &Path) -> Option<InstalledFor> {
+    installed_for(program.parent()?, &WindowsRecord::per_user(), &WindowsRecord::all_users())
 }
 
 /// What puts a verified download in place: the scratch file in tests, the installer for an
 /// installed copy, else the program's own swap.
 fn replacer(
     scratch: Option<PathBuf>,
-    installed: Option<(PathBuf, InstalledFor)>,
+    installed: Option<InstalledFor>,
     program: &Path,
     downloads: &Path,
 ) -> Arc<dyn Replacer> {
     match (scratch, installed) {
         (Some(target), _) => Arc::new(MoveOnto { target }),
-        (None, Some((folder, whom))) => Arc::new(RunSetup::new(folder, whom, downloads.to_owned())),
+        (None, Some(whom)) => Arc::new(RunSetup::new(program.to_owned(), whom, downloads.to_owned())),
         (None, None) => Arc::new(SelfReplace { program: program.to_owned() }),
     }
 }

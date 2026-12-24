@@ -1,46 +1,84 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 19:11:57.804155
-+ Revised: 	2026/12/24 22:25:33.172346
++ Revised: 	2026/12/24 23:47:31.479467
 */
 
-//! The setup branch of the administrator's run. A verified setup is copied into the program's
-//! folder (an administrator's place), checked again there, and started detached with the
-//! installer's own switches. The helper doesn't wait for it: the setup waits for the closing copy to
-//! end, and that copy ends only after this helper has. The setup's process id goes into the pending
-//! note, so the app can tell a setup still running from one that stopped.
+//! The setup branch of the administrator's run. A setup's checked bytes are written into the
+//! program's folder (an administrator's place) and started detached with the installer's own
+//! switches. The helper doesn't wait for it: the setup waits for the closing copy to end, and that
+//! copy ends only after this helper has. The setup's log and process id stay in the same folder, so
+//! the app can tell a setup still running from one that stopped.
+//!
+//! So do its temporary files. An installer unpacks its second stage into the temporary folder and runs
+//! it from there as an administrator, and in the user's own any program of theirs could put another file in its place.
 
-use std::io::{self, Write};
-use std::path::Path;
+use std::io;
+use std::path::{Path, PathBuf};
 
-use reixa_desktop::{copy_fresh, create_fresh};
 use semver::Version;
 
-use super::vet;
-use super::{HelperPorts, Refusal, Scene, Signed, check_copy};
+use super::{HelperPorts, Refusal, Scene, discard, home, write_checked};
 use crate::install::reason::HelperReason;
-use crate::install::{PENDING_NOTE, PendingSetup, Reopen, RunningCopy, SetupRun, setup_log_name, staged_setup_name};
+use crate::install::{ADMIN_LOG, ADMIN_PID, Reopen, RunningCopy, STAGED_PREFIX, SetupRun, staged_setup_name};
 use crate::registration::InstalledFor;
 
-/// Copies the verified setup into the program's folder, checks the copy, and starts it for all users: only
-/// their copy comes here ([`setup_route`](crate::setup_route)). Every refusal or failure removes the
-/// copy first, so nothing is left to run later.
-pub fn start_setup(download: &Path, scene: &Scene, ports: &HelperPorts, signed: &Signed) -> Result<(), Refusal> {
-    let version = &signed.statement.version;
-    let install_folder = scene.program.parent().unwrap_or_else(|| Path::new(""));
-    let copy = install_folder.join(staged_setup_name(version));
-    stage_and_check(download, &copy, signed)?;
-    let log = scene.folder.join(setup_log_name(version));
-    let note = scene.folder.join(PENDING_NOTE);
+/// The setup's temporary files, in the program's folder.
+const TEMP: &str = "reixa-update-temp";
+
+/// An empty folder for them, with the program folder's permissions; what an earlier setup left there goes.
+fn fresh_temp(folder: &Path) -> io::Result<PathBuf> {
+    let temp = folder.join(TEMP);
+    match std::fs::remove_dir_all(&temp) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+        _ => {}
+    }
+    std::fs::create_dir(&temp)?;
+    Ok(temp)
+}
+
+/// Whether a setup of an earlier update still runs from the folder: Windows lets nobody open a running program for
+/// writing. What it left once it ended opens, and one that isn't there isn't running.
+fn setup_running(folder: &Path) -> io::Result<bool> {
+    for entry in std::fs::read_dir(folder)? {
+        let entry = entry?;
+        let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+        if !(name.starts_with(STAGED_PREFIX) && name.ends_with(".exe") && entry.file_type()?.is_file()) {
+            continue;
+        }
+        match std::fs::OpenOptions::new().write(true).open(entry.path()) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Ok(true),
+            _ => {}
+        }
+    }
+    Ok(false)
+}
+
+/// Writes the checked setup into the program's folder and starts it for all users: only their copy comes here.
+/// One that doesn't start is removed, so nothing is left to run later.
+pub fn start_setup(bytes: &[u8], scene: &Scene, ports: &HelperPorts, version: &Version) -> Result<(), Refusal> {
+    let folder = home(scene);
+    // Its log, process id and temporary files are the ones this run would clear.
+    match setup_running(folder) {
+        Ok(false) => {}
+        Ok(true) => return Err(Refusal::new(HelperReason::Busy, "the setup of an earlier update is still running")),
+        Err(error) => return Err(Refusal::new(HelperReason::Setup, format!("the program's folder: {error}"))),
+    }
+    let temp = fresh_temp(folder)
+        .map_err(|error| Refusal::new(HelperReason::Setup, format!("no safe temporary folder: {error}")))?;
+    let copy = folder.join(staged_setup_name(version));
+    write_checked(&copy, bytes)
+        .map_err(|error| Refusal::new(HelperReason::Setup, format!("the setup couldn't be written: {error}")))?;
+    let started = folder.join(ADMIN_PID);
     let run = SetupRun {
-        folder: install_folder,
-        log: &log,
-        note: &note,
+        folder,
+        log: &folder.join(ADMIN_LOG),
+        note: &started,
         reopen: Reopen::Window,
         running: RunningCopy::WaitForItToQuit,
         installed_for: InstalledFor::AllUsers,
     };
-    let pid = ports.setup.launch(&copy, &run.arguments()).map_err(|error| {
+    let pid = ports.setup.launch(&copy, &run.arguments(), &temp).map_err(|error| {
         discard(&copy);
         Refusal::new(HelperReason::Setup, format!("the setup couldn't be started: {error}"))
     })?;
@@ -49,49 +87,9 @@ pub fn start_setup(download: &Path, scene: &Scene, ports: &HelperPorts, signed: 
     if let Err(error) = ports.ops.delete_at_restart(&copy) {
         tracing::warn!(target: "reixa::update", %error, "the setup's copy couldn't be scheduled for removal");
     }
-    // The setup runs either way; only the app's view of it depends on the note.
-    if let Err(error) = record_pid(scene.folder, version, pid) {
+    // The setup runs either way; only the app's view of it depends on this.
+    if let Err(error) = write_checked(&started, pid.to_string().as_bytes()) {
         tracing::warn!(target: "reixa::update", %error, "the setup's process id couldn't be noted");
     }
     Ok(())
-}
-
-/// Copies the download to `copy` (created fresh) and checks the copy against the signed hash and
-/// signature. A copy that can't be made or doesn't check is removed.
-fn stage_and_check(download: &Path, copy: &Path, signed: &Signed) -> Result<(), Refusal> {
-    if let Err(error) = copy_fresh(download, copy) {
-        discard(copy);
-        return Err(Refusal::new(HelperReason::Setup, format!("the setup couldn't be copied: {error}")));
-    }
-    check_copy(copy, signed.text, signed.key, &signed.statement.blake3).map_err(|error| {
-        discard(copy);
-        let reason =
-            if error.kind() == io::ErrorKind::InvalidData { HelperReason::Checksum } else { HelperReason::Setup };
-        Refusal::new(reason, error.to_string())
-    })
-}
-
-/// Removes a copy that won't be run. A failure is logged; the copy stays until the next clean-up.
-fn discard(copy: &Path) {
-    match std::fs::remove_file(copy) {
-        Ok(()) => {}
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-        Err(error) => tracing::warn!(target: "reixa::update", %error, "the setup's copy couldn't be removed"),
-    }
-}
-
-/// Writes the setup's process id into the pending note the app left, which must name the same
-/// version. The note is written fresh; its other lines (the page and the log) stay as they were.
-fn record_pid(folder: &Path, version: &Version, pid: u32) -> io::Result<()> {
-    let text = vet::read_pending(folder)?;
-    let mut pending = PendingSetup::parse(&text).ok_or_else(|| invalid("the pending note is damaged"))?;
-    if pending.version != *version {
-        return Err(invalid("the pending note is for another version"));
-    }
-    pending.pid = Some(pid);
-    create_fresh(&folder.join(PENDING_NOTE))?.write_all(pending.to_text().as_bytes())
-}
-
-fn invalid(message: &str) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidData, message)
 }

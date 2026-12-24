@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/10 09:24:06.844561
-+ Revised: 	2026/12/23 21:48:00.627640
++ Revised: 	2026/12/24 23:19:09.829416
 */
 
 //! The helper's success path, and what it does to the all-users record.
@@ -20,6 +20,16 @@ fn a_verified_download_replaces_the_program_and_leaves_the_old_one_aside() {
     assert_eq!(world.program_bytes(), b"new version");
     assert_eq!(std::fs::read(sibling(&world.program, ".old")).unwrap(), b"old version");
     assert_eq!(world.note_code(), None, "a success leaves no note");
+    assert!(!world.program.with_file_name("reixa.exe.checked").exists());
+}
+
+#[test]
+fn a_swap_changes_nothing_in_the_download_folder() {
+    let world = world(b"new version");
+    world.sign_newer(b"new version");
+    let before = world.downloads();
+    assert_eq!(world.run(&Fake::absent(), &world.trusted()), HelperExit::Done);
+    assert_eq!(world.downloads(), before);
 }
 
 #[test]

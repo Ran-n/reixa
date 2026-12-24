@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 21:48:24.615680
-+ Revised: 	2026/12/24 11:21:19.000801
++ Revised: 	2026/12/24 23:19:11.539918
 -->
 
 # Development guide
@@ -88,6 +88,11 @@ README's picture from them. The logo is drawn twice, in `assets/logo-animated.sv
 5. From the tag's checkout, run `scripts/release.ps1`. It needs `b3sum` 1.8.7 first in `PATH`. It checks the draft's files, signs them, publishes on both forges and checks the result.
 
 `packaging/windows/build-installer.ps1` builds the installer and `test-installer.ps1` tests it. The test refuses to run where Reixa is installed.
+
+An all-users update leaves these in Reixa's folder, for a look when one fails: `reixa-update-setup.log` (the installer's log), `reixa-setup.pid` (its process
+id, deleted when it finishes), `reixa-update.reason` (why the administrator's run refused), `reixa-update-setup-X.Y.Z.exe` and `reixa-update-temp`. The
+uninstaller takes them. The file names in `crates/model/update/src/install` and `packaging/windows/reixa.iss` must agree. The installer keeps accepting what
+older versions pass it: `/WAITQUIT`, `/PENDING`, `/REOPEN`, `/DIR` and `/LOG`.
 
 ## Signing keys
 

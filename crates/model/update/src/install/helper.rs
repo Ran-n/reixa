@@ -1,33 +1,38 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/10 08:19:51.821863
-+ Revised: 	2026/12/23 21:47:59.300994
++ Revised: 	2026/12/24 23:19:09.535755
 */
 
 //! The administrator's half of an update: `reixa --replace-installed <download>`. It runs
 //! before any window, log file or single-instance lock, logs to the terminal only, and reports by
-//! exit code (the app that started it reads the note the helper leaves beside the download).
+//! exit code and by a note in the program's own folder, which the app that started it reads.
 //!
 //! Trust comes from the signature, never from the arguments. The only argument is the download,
 //! which must be an ordinary file named as a download, directly in a folder that is not a link. Its
 //! `<download>.minisig` must be signed by a built-in release key, and its trusted comment must name
-//! this build's portable file or setup for a version newer than this copy's. A portable file is
-//! copied beside the program, checked (BLAKE3 against the signed hash, BLAKE2b-512 against the
-//! signature), and swapped in; nothing here runs it. A setup is copied into the program's folder,
-//! checked the same way, and started detached with the installer's own switches; the helper does
-//! not wait for it, since the setup waits for the closing copy, which ends only after this helper.
+//! this build's portable file or setup for a version newer than this copy's. The download is read
+//! once, into memory, and checked there (BLAKE3 against the signed hash, BLAKE2b-512 against the
+//! signature); only the checked bytes are written, beside the program. A portable file is then
+//! swapped in; nothing here runs it. A setup is started detached with the installer's own switches;
+//! the helper does not wait for it, since the setup waits for the closing copy, which ends only
+//! after this helper.
+//!
+//! Nothing is written or deleted in the download's folder: it is the user's, and any program of
+//! theirs could make a link of it after it was checked.
 
-use std::io;
+use std::io::{self, Write};
 use std::path::Path;
 
-use reixa_desktop::{SwapOps, swap_in};
+use reixa_desktop::{SwapOps, create_fresh, swap_in};
 use semver::Version;
 
+use crate::download::Limits;
 use crate::install::elevation::{EXIT_DONE, EXIT_FAILED, EXIT_SWAPPED};
-use crate::install::reason::{HelperReason, write_note};
-use crate::install::replacing::has_blake3;
+use crate::install::reason::{HelperReason, clear_note, write_note};
+use crate::install::replacing::{copy_has_hash, has_blake3};
 use crate::registration::{InstallRecord, sync_registration};
-use crate::signature::hashes::digest_file;
+use crate::signature::hashes::digest;
 use crate::signature::minisign::{MinisignSignature, Statement, accept_file, accept_signed, parse};
 use crate::signature::{PublicKey, SignatureError};
 use crate::target::{Form, Target, asset_name};
@@ -70,7 +75,8 @@ pub struct Trust<'a> {
 /// Starts a verified setup detached, so it keeps running after the helper ends, and returns its
 /// process id. The real run uses the process API; tests record the call.
 pub trait SetupLauncher {
-    fn launch(&self, program: &Path, arguments: &[String]) -> io::Result<u32>;
+    /// `temp` is the folder the setup must use for its temporary files.
+    fn launch(&self, program: &Path, arguments: &[String], temp: &Path) -> io::Result<u32>;
 }
 
 /// The operations the helper uses. Tests inject fakes; the real run uses the file system, the
@@ -81,13 +87,6 @@ pub struct HelperPorts<'a> {
     pub ops: &'a dyn SwapOps,
     pub record: &'a dyn InstallRecord,
     pub setup: &'a dyn SetupLauncher,
-}
-
-/// A signature the helper has checked: its text, the key that signed it, and the statement it signed.
-struct Signed<'a> {
-    text: &'a str,
-    key: &'a PublicKey,
-    statement: &'a Statement,
 }
 
 /// Why the helper refused: the code for the app, and the detail for the log.
@@ -103,25 +102,24 @@ impl Refusal {
     }
 }
 
-/// Runs the job. A refused download is left alone and gets no note (its path is not trusted).
-/// Every other stop writes its note beside the download.
+/// The program's folder, where everything the helper writes goes.
+fn home<'a>(scene: &Scene<'a>) -> &'a Path {
+    scene.program.parent().unwrap_or_else(|| Path::new(""))
+}
+
+/// Runs the job. Every stop writes its note in the program's folder, after the last run's was removed.
 pub fn run_helper(download: &Path, scene: &Scene, trust: &Trust, ports: &HelperPorts) -> HelperExit {
-    // No note for a refused path: writing beside it would be writing where the caller chose.
-    let download = match vet::vet_download(download, scene.folder) {
-        Ok(download) => download,
-        Err(error) => {
-            tracing::warn!(target: "reixa::update", %error, "the download was refused before any check");
-            return HelperExit::Failed;
-        }
-    };
-    match replace(&download, scene, trust, ports) {
+    if let Err(error) = clear_note(home(scene)) {
+        tracing::warn!(target: "reixa::update", %error, "the last run's note couldn't be removed");
+    }
+    match replace(download, scene, trust, ports) {
         Ok(None) => HelperExit::Done,
         Ok(Some(record_error)) => {
-            note(&download, HelperReason::Record, &record_error);
+            note(scene, HelperReason::Record, &record_error);
             HelperExit::Swapped
         }
         Err(refusal) => {
-            note(&download, refusal.reason, &refusal.detail);
+            note(scene, refusal.reason, &refusal.detail);
             HelperExit::Failed
         }
     }
@@ -129,32 +127,64 @@ pub fn run_helper(download: &Path, scene: &Scene, trust: &Trust, ports: &HelperP
 
 /// Writes the note; if that fails the exit code still says what happened, so the error is only
 /// left for the log.
-fn note(download: &Path, reason: HelperReason, detail: &str) {
-    if let Err(error) = write_note(download, reason, detail) {
+fn note(scene: &Scene, reason: HelperReason, detail: &str) {
+    if let Err(error) = write_note(home(scene), reason, detail) {
         tracing::warn!(target: "reixa::update", %error, "the administrator's note couldn't be written");
     }
 }
 
-/// Checks and swaps. `Ok(Some(text))` means the swap worked but the record didn't update.
+/// Checks the download, then swaps it in or starts it. `Ok(Some(text))` means the swap worked but the record didn't
+/// update.
 fn replace(download: &Path, scene: &Scene, trust: &Trust, ports: &HelperPorts) -> Result<Option<String>, Refusal> {
-    let folder = scene.folder;
-    let text = vet::read_signature(download, folder)
+    let refused = |error: io::Error| Refusal::new(HelperReason::Refused, error.to_string());
+    let download = vet::vet_download(download, scene.folder).map_err(refused)?;
+    let text = vet::read_signature(&download, scene.folder)
         .map_err(|error| Refusal::new(HelperReason::Unsigned, error.to_string()))?;
     let (key, statement, form) = check_statement(&text, trust)?;
-    if form == Form::Setup {
-        let signed = Signed { text: &text, key: &key, statement: &statement };
-        launching::start_setup(download, scene, ports, &signed)?;
-        return Ok(None);
+    let bytes = vet::read_download(&download, scene.folder, Limits::default().max_bytes).map_err(refused)?;
+    check_bytes(&bytes, &text, &key, &statement.blake3)
+        .map_err(|error| Refusal::new(HelperReason::Checksum, error.to_string()))?;
+    match form {
+        Form::Setup => launching::start_setup(&bytes, scene, ports, &statement.version).map(|()| None),
+        Form::Portable => swap(&bytes, scene, ports, &statement),
     }
-    let verify = |copy: &Path| check_copy(copy, &text, &key, &statement.blake3);
-    let aside = swap_in(scene.program, download, ports.ops, &verify).map_err(swap_refusal)?;
+}
+
+/// Puts the checked bytes in the program's place, and brings the all-users record to their version.
+fn swap(bytes: &[u8], scene: &Scene, ports: &HelperPorts, statement: &Statement) -> Result<Option<String>, Refusal> {
+    let failed = |error: io::Error| Refusal::new(HelperReason::ReplaceFailed, error.to_string());
+    let checked = home(scene).join(CHECKED);
+    write_checked(&checked, bytes).map_err(failed)?;
+    let whole = |copy: &Path| copy_has_hash(copy, &statement.blake3);
+    let swapped = swap_in(scene.program, &checked, ports.ops, &whole).map_err(failed);
+    discard(&checked);
     // The old program is in use (this helper runs from it); the system removes it at the next restart.
-    if let Err(error) = ports.ops.delete_at_restart(&aside) {
+    if let Err(error) = ports.ops.delete_at_restart(&swapped?) {
         tracing::warn!(target: "reixa::update", %error, "the old program stays until the next update");
     }
-    let version = statement.version;
-    let program_folder = scene.program.parent().unwrap_or_else(|| Path::new(""));
-    Ok(sync_registration(ports.record, program_folder, &|| Ok(version.clone())).err())
+    let version = &statement.version;
+    Ok(sync_registration(ports.record, home(scene), &|| Ok(version.clone())).err())
+}
+
+/// A portable file's checked bytes, on their way into the program's place.
+const CHECKED: &str = "reixa.exe.checked";
+
+/// Writes checked bytes into a file created fresh; one that couldn't be written whole is removed.
+fn write_checked(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let written = create_fresh(path).and_then(|mut file| {
+        file.write_all(bytes)?;
+        file.sync_all()
+    });
+    written.inspect_err(|_| discard(path))
+}
+
+/// Removes a file of the helper's that is no longer needed. A failure is logged; the uninstaller takes what stays.
+fn discard(path: &Path) {
+    match std::fs::remove_file(path) {
+        Ok(()) => {}
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) => tracing::warn!(target: "reixa::update", %error, "a file beside the program couldn't be removed"),
+    }
 }
 
 /// The signature must be a trusted key's, and its statement must name this build's portable file or
@@ -176,23 +206,12 @@ fn check_statement(text: &str, trust: &Trust) -> Result<(PublicKey, Statement, F
     Ok((key, statement, form))
 }
 
-/// The copy beside the program (or the setup's copy) must hash to the signed BLAKE3 and carry the
-/// signature over its BLAKE2b-512. A failed check is `InvalidData`, which [`swap_refusal`] reads as a
-/// checksum refusal.
-fn check_copy(copy: &Path, text: &str, key: &PublicKey, blake3: &str) -> io::Result<()> {
-    let signature = parse(text).map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error.to_string()))?;
-    let digests = digest_file(copy)?;
+/// The bytes must hash to the signed BLAKE3 and carry the signature over their BLAKE2b-512.
+fn check_bytes(bytes: &[u8], text: &str, key: &PublicKey, blake3: &str) -> io::Result<()> {
+    let invalid = |error: SignatureError| io::Error::new(io::ErrorKind::InvalidData, error.to_string());
+    let digests = digest(bytes);
     has_blake3(&digests, blake3)?;
-    accept_file(&signature, key, &digests.blake2b)
-        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error.to_string()))
-}
-
-fn swap_refusal(error: io::Error) -> Refusal {
-    let reason = match error.kind() {
-        io::ErrorKind::InvalidData => HelperReason::Checksum,
-        _ => HelperReason::ReplaceFailed,
-    };
-    Refusal::new(reason, error.to_string())
+    accept_file(&parse(text).map_err(invalid)?, key, &digests.blake2b).map_err(invalid)
 }
 
 #[cfg(test)]
