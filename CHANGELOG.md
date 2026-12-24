@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:15.000557
-+ Revised: 	2026/12/24 01:07:00.641491
++ Revised: 	2026/12/24 01:23:32.615689
 -->
 
 # Changelog
@@ -14,6 +14,10 @@ follow [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - Changed the checks to run on the PC before each push; GitHub runs them only for pull requests and by hand.
+
+### Fixed
+
+- Fixed the release workflow, which stopped before making the draft because it also collected the checks' screenshots.
 
 ## [0.1.0] - 2026-12-23
 
