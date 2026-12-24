@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:55:20.425370
-+ Revised: 	2026/12/24 11:20:20.531151
++ Revised: 	2026/12/24 17:35:33.937058
 */
 
 //! What each button, box and drag in the window does.
@@ -154,12 +154,12 @@ fn connect_picture(window: &ReixaWindow, desk: &Rc<Desk>) {
 
 fn connect_drags(window: &ReixaWindow, desk: &Rc<Desk>) {
     let d = Rc::clone(desk);
-    window.on_carry(move |handle, x, y| {
+    window.on_carry(move |handle, x, y, swaps| {
         let (Ok(handle), at) = (handle.parse(), d.frame().desktop(x, y)) else { return };
         let at = reixa_layout::Point { x: at.0, y: at.1 };
         let target = d.now.borrow().cells.iter().find(|c| c.2.contains(at)).map(|c| (c.0, c.1));
         let Some(target) = target else { return };
-        d.keeper.fill(target, Some(handle));
+        if swaps { d.keeper.swap(target, handle) } else { d.keeper.fill(target, Some(handle)) }
     });
     let d = Rc::clone(desk);
     window.on_move_line(move |grid, upright, line, x, y| {

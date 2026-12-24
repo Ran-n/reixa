@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.769509
-+ Revised: 	2026/12/24 11:20:20.587509
++ Revised: 	2026/12/24 17:35:34.343607
 */
 
 use std::collections::BTreeMap;
@@ -58,6 +58,10 @@ impl Seats {
         self.at(grid, cell).is_none()
     }
 
+    pub fn free_cell(&self, grid: &Grid) -> Option<Cell> {
+        grid.cells().into_iter().find(|c| self.is_free(grid.id, *c))
+    }
+
     pub fn columns(&self, grid: &Grid) -> Columns {
         let extra = self.0.values().any(|s| s.grid == grid.id && s.cell.col >= grid.cols.len());
         if extra { Columns::WithExtra } else { Columns::Normal }
@@ -101,8 +105,7 @@ impl Seats {
         if grid.cells().contains(&merged) {
             return merged;
         }
-        let free = grid.cells().into_iter().find(|c| self.is_free(grid.id, *c));
-        free.unwrap_or_else(|| {
+        self.free_cell(grid).unwrap_or_else(|| {
             let (row, col) = (seat.cell.row.min(grid.rows.len() - 1), seat.cell.col.min(grid.cols.len() - 1));
             grid.owner(Cell { row, col })
         })

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:55:22.402719
-+ Revised: 	2026/12/24 10:12:53.024817
++ Revised: 	2026/12/24 17:35:34.161963
 */
 
 //! Draws the window without showing it. The pictures go to `target/pictures` to be looked at.
@@ -16,12 +16,12 @@ use reixa::about;
 use reixa::keeper::{Choice, Seated, Snapshot};
 use reixa::view::{self, Chosen};
 use reixa_layout::{Cell, Columns, Document, Grid, Layout, Panels, Rect, Rule, Theme};
-use reixa_ui_shared::{About, ReixaWindow};
+use reixa_ui_shared::{About, ReixaWindow, SettingsView};
 use reixa_windows::monitors::MonitorInfo;
 use slint::ComponentHandle as _;
 use slint::Global as _;
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
-use slint::platform::{Platform, PlatformError, PointerEventButton, WindowAdapter, WindowEvent};
+use slint::platform::{Key, Platform, PlatformError, PointerEventButton, WindowAdapter, WindowEvent};
 use slint::{PhysicalSize, Rgb8Pixel};
 
 const SIZE: PhysicalSize = PhysicalSize { width: 1140, height: 620 };
@@ -129,6 +129,33 @@ fn click_a_cell(paper: &MinimalSoftwareWindow, window: &ReixaWindow) -> Picture 
     click(paper, (300.0, 420.0));
     assert!(picked.borrow().as_ref().is_some_and(|h| !h.is_empty()), "picked {picked:?}");
     open
+}
+
+/// Dragging a name to another cell tells the program whether the second key was held at the drop.
+fn drag_a_name(paper: &MinimalSoftwareWindow, window: &ReixaWindow) {
+    let drops = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let d = Rc::clone(&drops);
+    window.on_carry(move |handle, _, _, swaps| d.borrow_mut().push((handle.to_string(), swaps)));
+    let button = PointerEventButton::Left;
+    let drag_with = |key: Option<Key>| {
+        let press = |text: slint::SharedString| paper.dispatch_event(WindowEvent::KeyPressed { text });
+        let release = |text: slint::SharedString| paper.dispatch_event(WindowEvent::KeyReleased { text });
+        let [from, to] = [(243.0, 297.0), (291.0, 297.0)].map(|(x, y)| slint::LogicalPosition::new(x, y));
+        paper.dispatch_event(WindowEvent::PointerMoved { position: from });
+        paper.dispatch_event(WindowEvent::PointerPressed { position: from, button });
+        paper.dispatch_event(WindowEvent::PointerMoved { position: to });
+        key.into_iter().for_each(|k| press(k.into()));
+        paper.dispatch_event(WindowEvent::PointerReleased { position: to, button });
+        key.into_iter().for_each(|k| release(k.into()));
+        slint::platform::update_timers_and_animations();
+    };
+    [None, Some(Key::Control), Some(Key::Shift)].into_iter().for_each(drag_with);
+    let before = window.get_settings();
+    window.set_settings(SettingsView { drag_key: 1, ..before.clone() });
+    [Some(Key::Control), Some(Key::Shift)].into_iter().for_each(drag_with);
+    window.set_settings(before);
+    let expected = [false, true, false, false, true].map(|swaps| ("1".to_owned(), swaps));
+    assert_eq!(*drops.borrow(), expected);
 }
 
 /// Typing in the layout's name and clicking elsewhere saves it, once.
@@ -262,6 +289,7 @@ fn every_state_draws_differently() {
     slint::select_bundled_translation("gl").unwrap();
     seen.push(picture(&paper, "dark-gl"));
     seen.push(click_a_cell(&paper, &window));
+    drag_a_name(&paper, &window);
     leave_the_name_box(&paper, &window);
     s.document.settings.panels.more = true;
     view::draw(&window, &s, Chosen { to: None, ..chosen });

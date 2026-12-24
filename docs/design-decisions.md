@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 21:48:24.467667
-+ Revised: 	2026/12/24 11:20:20.645939
++ Revised: 	2026/12/24 17:35:34.681495
 -->
 
 # Design decisions
@@ -22,6 +22,9 @@ from a cell's list, or matched by a rule. A drag without the key takes it out.
 A window dropped on a taken cell settles on top and nothing else moves. Before 0.2.0 the other window went to its old cell or a free one, and a full
 grid grew a column for it, which moved windows the user hadn't touched. What a full grid does now only concerns windows a rule brings. The windows of
 cells that are merged or taken away go to a free cell or stack too.
+
+Changing places is still there for who asks for it, with a second key held at the drop. It never grows the grid either: with no old cell to give and no
+free one, the window there stays underneath. The second key is Ctrl, or Shift when Ctrl is the drag key, so it needs no setting of its own.
 
 ## 3. A thread owns the document
 

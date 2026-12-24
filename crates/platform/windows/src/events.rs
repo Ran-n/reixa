@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.905742
-+ Revised: 	2026/12/24 11:40:37.870691
++ Revised: 	2026/12/24 17:35:34.508366
 */
 
 //! Drags of other programs' windows, and the global shortcuts, told as they happen.
@@ -50,6 +50,25 @@ pub enum HeldKey {
 }
 
 impl HeldKey {
+    /// The key that, held as well, makes the window change places with the one in the cell.
+    #[must_use]
+    pub const fn to_swap(self) -> Self {
+        match self {
+            Self::Ctrl => Self::Shift,
+            Self::Shift | Self::Alt | Self::None => Self::Ctrl,
+        }
+    }
+
+    /// What a window let go of now would do.
+    #[must_use]
+    pub fn landing(self, is_down: impl Fn(Self) -> bool) -> Landing {
+        match (is_down(self), is_down(self.to_swap())) {
+            (false, _) => Landing::Plain,
+            (true, false) => Landing::Join,
+            (true, true) => Landing::Swap,
+        }
+    }
+
     fn is_down(self) -> bool {
         let key = match self {
             Self::Shift => VK_SHIFT,
@@ -60,6 +79,17 @@ impl HeldKey {
         // SAFETY: the query has no preconditions.
         unsafe { GetAsyncKeyState(i32::from(key)) < 0 }
     }
+}
+
+/// What letting go of a dragged window asks for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Landing {
+    /// Just to be moved.
+    Plain,
+    /// The cell under the pointer, on top of whoever is there.
+    Join,
+    /// The cell under the pointer, changing places with the window there.
+    Swap,
 }
 
 pub type SharedTargets = Arc<Mutex<Targets>>;
@@ -76,8 +106,7 @@ pub enum Event {
 pub struct Drag {
     pub handle: isize,
     pub pointer: (i32, i32),
-    /// The key was held, or none is needed.
-    pub joins: bool,
+    pub landing: Landing,
     /// It went somewhere else; `false` for a resize or a mere click on the title bar.
     pub moved: bool,
 }
@@ -213,10 +242,11 @@ fn follow_drag() {
             s.is_on_its_way()
         })
     });
-    let wanted = moving && targets.key.is_down() && overlay::is_pointed_at(&targets.cells);
+    let landing = targets.key.landing(HeldKey::is_down);
+    let wanted = moving && landing != Landing::Plain && overlay::is_pointed_at(&targets.cells);
     OVERLAY.with_borrow_mut(|overlay| match overlay {
-        Some(shown) if wanted => shown.follow_pointer(),
-        None if wanted => *overlay = Some(Overlay::show(&targets.cells)),
+        Some(shown) if wanted && shown.landing == landing => shown.follow_pointer(),
+        _ if wanted => *overlay = Some(Overlay::show(&targets.cells, landing)),
         _ => *overlay = None,
     });
 }
@@ -245,12 +275,13 @@ unsafe extern "system" fn on_drag(_: HWINEVENTHOOK, event: u32, h: HWND, _: i32,
     unsafe { KillTimer(std::ptr::null_mut(), TIMER.take()) };
     OVERLAY.set(None);
     let started = STARTED.take().filter(|s| s.handle == handle);
-    let joins = TARGETS.with_borrow(|t| t.lock().unwrap_or_else(PoisonError::into_inner).key).is_down();
+    let key = TARGETS.with_borrow(|t| t.lock().unwrap_or_else(PoisonError::into_inner).key);
+    let landing = key.landing(HeldKey::is_down);
     let moved = started.is_some_and(|mut s| {
         s.look();
         s.moved
     });
-    say(Event::DragEnded(Drag { handle, pointer: pointer(), joins, moved }));
+    say(Event::DragEnded(Drag { handle, pointer: pointer(), landing, moved }));
 }
 
 fn pointer() -> (i32, i32) {

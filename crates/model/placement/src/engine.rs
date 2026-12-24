@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.703120
-+ Revised: 	2026/12/24 11:20:20.560847
++ Revised: 	2026/12/24 17:35:34.248962
 */
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -67,6 +67,29 @@ impl Engine {
         self.seat(layout, w, (grid, cell, SeatedBy::Hand));
     }
 
+    /// Gives a window the cell the user chose for it; the one on top there takes its old cell. When it had none, that
+    /// one goes to a free cell of the grid, and without any it stays, underneath. The grid never grows for it.
+    pub fn swap(&mut self, layout: &mut Layout, w: &Open, target: (u32, Cell)) {
+        let own = self.seats.0.get(&w.handle).map(|s| ((s.grid, s.cell), s.extra));
+        let other = self.top(target).filter(|o| *o != w.handle);
+        self.put(layout, w, target);
+        if own.is_some_and(|(cell, _)| cell == target) {
+            return;
+        }
+        let free = || layout.grid(target.0).and_then(|g| self.seats.free_cell(g)).map(|c| ((target.0, c), false));
+        if let (Some(other), Some(room)) = (other, own.or_else(free)) {
+            self.relocate(layout, other, room);
+        }
+    }
+
+    /// The windows in a cell, the top one first.
+    #[must_use]
+    pub fn stack(&self, (grid, cell): (u32, Cell)) -> Vec<Handle> {
+        let mut here = self.seats.stacked(grid, cell);
+        here.sort_by_key(|h| std::cmp::Reverse(self.seats.0.get(h).map(|s| s.turn)));
+        here
+    }
+
     /// The window on top in a cell.
     #[must_use]
     pub fn top(&self, (grid, cell): (u32, Cell)) -> Option<Handle> {
@@ -85,23 +108,26 @@ impl Engine {
     }
 
     /// Moves a seated window to a cell; the one on top there takes its old one.
-    pub fn move_to(&mut self, layout: &mut Layout, handle: Handle, (grid, cell): (u32, Cell)) {
-        let other = self.seats.at(grid, cell).filter(|o| *o != handle);
+    pub fn move_to(&mut self, layout: &mut Layout, handle: Handle, target: (u32, Cell)) {
+        let other = self.top(target).filter(|o| *o != handle);
+        let Some(old) = self.seats.0.get(&handle).map(|s| ((s.grid, s.cell), s.extra)) else { return };
+        let added = is_added(layout, target);
+        self.relocate(layout, handle, (target, added));
+        if let Some(other) = other {
+            self.relocate(layout, other, old);
+        }
+    }
+
+    /// Gives a seated window another cell, on top of whoever is there, and says whether that one is an added one.
+    fn relocate(&mut self, layout: &mut Layout, handle: Handle, ((grid, cell), extra): ((u32, Cell), bool)) {
         let turn = self.seats.next_turn();
         let Some(seat) = self.seats.0.get_mut(&handle) else { return };
-        let old = (seat.grid, seat.cell);
-        let was_extra = std::mem::replace(&mut seat.extra, is_added(layout, (grid, cell)));
-        (seat.grid, seat.cell, seat.turn, seat.tries) = (grid, cell, turn, 0);
-        if let Some(g) = layout.grid_mut(old.0) {
+        let old = std::mem::replace(&mut seat.grid, grid);
+        (seat.cell, seat.extra, seat.turn, seat.tries) = (cell, extra, turn, 0);
+        if let Some(g) = layout.grid_mut(old) {
             g.forget(handle);
         }
-        if let Some(other) = other.and_then(|o| self.seats.0.get_mut(&o)) {
-            (other.grid, other.cell, other.turn, other.tries) = (old.0, old.1, turn, 0);
-            other.extra = was_extra;
-        }
-        for h in [Some(handle), other].into_iter().flatten() {
-            self.note(layout, h);
-        }
+        self.note(layout, handle);
     }
 
     /// Takes a window out of its grid and forgets its place.

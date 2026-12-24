@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 21:48:24.937050
-+ Revised: 	2026/12/24 11:21:18.966331
++ Revised: 	2026/12/24 17:35:34.738129
 -->
 
 # Reixa user guide
@@ -33,7 +33,8 @@ The small map on the left chooses which monitors a layout uses. The others are n
 ## Putting windows in cells
 
 - **On your screen,** hold **Shift** while you drag a window. The cells light up; drop it on one. On a cell that is taken, the window settles on top of the one there; no other window moves.
-- **In Reixa,** click a cell and choose one of the open windows. **Empty** takes its window out, the top one first. `(+1)` before a name means one more window is underneath.
+- **To swap two windows,** hold **Ctrl** as well when you drop. The cells turn orange, and the window there takes the old cell of the one you dropped. If that one had no cell, the window there goes to a free one; in a full grid it stays underneath. If your drag key is Ctrl, the second key is Shift.
+- **In Reixa,** click a cell and choose one of the open windows, or drag a name to another cell, with Ctrl held to swap. **Empty** takes its window out, the top one first. `(+1)` before a name means one more window is underneath.
 - **To take a window out,** drag it away without the key.
 
 Reixa never moves a window while you hold it, never takes the keyboard from the one you are using, and leaves minimised and

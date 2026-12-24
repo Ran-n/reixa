@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:15.000557
-+ Revised: 	2026/12/24 11:40:41.972604
++ Revised: 	2026/12/24 17:35:33.780907
 -->
 
 # Changelog
@@ -10,6 +10,12 @@ All notable changes to Reixa. The format is [Keep a Changelog](https://keepachan
 follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+### Added
+
+- Added a way to swap windows: with Ctrl held as well as the drag key (Shift when the drag key is Ctrl), a window dropped
+  on a taken cell changes places with the top one there, and the cells light up orange instead of blue. A window that had
+  no cell sends that one to a free cell; in a full grid it stays underneath. Ctrl does the same in Reixa's picture.
 
 ## [0.2.1] - 2026-12-24
 

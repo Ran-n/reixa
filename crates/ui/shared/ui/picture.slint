@@ -15,7 +15,10 @@ export component Picture inherits Rectangle {
     callback add-grid(string);
     // the cell, and whether Shift was held
     callback choose(int, int, int, bool);
-    callback carry(string, float, float);
+    // the window, where it was dropped, and whether it changes places with the one there
+    callback carry(string, float, float, bool);
+    // the key that asks for that: Shift, or else Ctrl
+    in property <bool> swaps-with-shift;
     // the open windows; the first stands for none
     in property <[string]> choices;
     // the cell, and the number in the list
@@ -97,7 +100,8 @@ export component Picture inherits Rectangle {
                     pointer-event(e) => {
                         if e.kind == PointerEventKind.down { Focus.away(); self.shift = e.modifiers.shift; }
                         if e.kind == PointerEventKind.up && root.carried != "" {
-                            root.carry(root.carried, root.carried-x / sheet.width, root.carried-y / sheet.height);
+                            root.carry(root.carried, root.carried-x / sheet.width, root.carried-y / sheet.height,
+                                root.swaps-with-shift ? e.modifiers.shift : e.modifiers.control);
                             root.carried = "";
                         }
                         if e.kind == PointerEventKind.cancel { root.carried = ""; }

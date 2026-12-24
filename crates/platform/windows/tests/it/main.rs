@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:14.127604
-+ Revised: 	2026/12/24 11:40:37.908129
++ Revised: 	2026/12/24 17:35:34.622646
 */
 
 #![cfg(windows)]
@@ -60,6 +60,22 @@ fn shortcuts_are_read_as_written() {
     for bad in ["", "P", "Ctrl+", "Ctrl+F25", "Hyper+P"] {
         assert_eq!(Keys::parse(bad), None, "{bad}");
     }
+}
+
+#[test]
+fn a_second_key_asks_to_change_places() {
+    use reixa_windows::events::{HeldKey, Landing};
+    let landing = |key: HeldKey, held: &[HeldKey]| key.landing(|k| k == HeldKey::None || held.contains(&k));
+    for (key, second) in
+        [(HeldKey::Shift, HeldKey::Ctrl), (HeldKey::Ctrl, HeldKey::Shift), (HeldKey::Alt, HeldKey::Ctrl)]
+    {
+        assert_eq!(landing(key, &[]), Landing::Plain);
+        assert_eq!(landing(key, &[second]), Landing::Plain, "the second key alone");
+        assert_eq!(landing(key, &[key]), Landing::Join);
+        assert_eq!(landing(key, &[key, second]), Landing::Swap);
+    }
+    assert_eq!(landing(HeldKey::None, &[]), Landing::Join);
+    assert_eq!(landing(HeldKey::None, &[HeldKey::Ctrl]), Landing::Swap);
 }
 
 #[test]

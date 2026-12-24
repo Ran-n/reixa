@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.802838
-+ Revised: 	2026/12/24 11:20:20.616043
++ Revised: 	2026/12/24 17:35:34.435990
 */
 
 use reixa_layout::{Cell, Grid, Layout, Point, Rect, Rule, WhenFull, WindowInfo};
@@ -49,6 +49,11 @@ impl Desk {
     fn drop_at(&mut self, h: Handle, (x, y): (i32, i32), how: Dropped) {
         let w = self.window(h).clone();
         self.engine.dropped(&mut self.layout, &self.monitors, (&w, Point { x, y }, how));
+        self.step();
+    }
+    fn swap(&mut self, h: Handle, (row, col): (usize, usize)) {
+        let w = self.window(h).clone();
+        self.engine.swap(&mut self.layout, &w, (1, at(row, col)));
         self.step();
     }
     fn cell(&self, h: Handle) -> Option<Cell> {
@@ -191,6 +196,52 @@ fn a_window_moved_to_a_stack_changes_places_with_the_top_one() {
     d.engine.move_to(&mut d.layout, 1, (1, at(0, 0)));
     assert_eq!((d.cell(1), d.cell(2), d.cell(3)), (Some(at(0, 0)), Some(at(0, 0)), Some(at(0, 1))));
     assert_eq!(d.engine.top((1, at(0, 0))), Some(1));
+}
+
+#[test]
+fn swapping_changes_places_with_the_top_one_and_only_with_it() {
+    let mut d = Desk::new(&[]);
+    for (h, at) in [(1, (100, 100)), (2, (100, 100)), (3, (700, 100)), (4, (700, 100))] {
+        d.open(h, "term.exe", "web");
+        d.drop_at(h, at, Dropped::ToPin);
+    }
+    d.swap(4, (0, 0));
+    assert_eq!((d.engine.stack((1, at(0, 0))), d.engine.stack((1, at(0, 1)))), (vec![4, 1], vec![2, 3]));
+    d.swap(4, (0, 0));
+    assert_eq!(d.engine.stack((1, at(0, 0))), [4, 1], "its own cell");
+    d.engine = Engine::default();
+    d.step();
+    assert_eq!((d.engine.stack((1, at(0, 0))), d.engine.stack((1, at(0, 1)))), (vec![4, 1], vec![2, 3]));
+}
+
+#[test]
+fn swapping_in_a_new_window_uses_a_free_cell_and_never_grows_the_grid() {
+    let mut d = Desk::new(&[]);
+    for h in 1..=5 {
+        d.open(h, "term.exe", "web");
+        d.swap(h, (0, 0));
+    }
+    let cells = [d.cell(1), d.cell(2), d.cell(3)];
+    assert_eq!(cells, [Some(at(0, 1)), Some(at(1, 0)), Some(at(1, 1))]);
+    assert_eq!(d.engine.stack((1, at(0, 0))), [5, 4], "no room: it stays underneath");
+    assert_eq!(d.window(5).frame, Rect::new(0, 0, 500, 500));
+}
+
+#[test]
+fn swapping_between_grids_changes_both() {
+    let mut d = Desk::new(&[]);
+    d.layout.grids.push(Grid::new(2, "Web", "right", (1, 1)));
+    d.monitors.push(Monitor { name: "right".into(), area: Rect::new(1000, 0, 2000, 1000) });
+    for (h, at) in [(1, (100, 100)), (2, (1500, 500))] {
+        d.open(h, "term.exe", "web");
+        d.drop_at(h, at, Dropped::ToPin);
+    }
+    d.swap(2, (0, 0));
+    let grids = |d: &Desk| [1, 2].map(|h| d.engine.seats()[&h].grid);
+    assert_eq!(grids(&d), [2, 1]);
+    d.engine = Engine::default();
+    d.step();
+    assert_eq!(grids(&d), [2, 1], "after a restart");
 }
 
 #[test]

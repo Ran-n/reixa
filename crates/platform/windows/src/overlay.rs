@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:55:24.007094
-+ Revised: 	2026/12/23 15:49:19.186655
++ Revised: 	2026/12/24 17:35:34.576572
 */
 
 //! See-through cells shown over the desktop while the user drags a window over a grid. They never take
@@ -18,11 +18,12 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
 };
 
+use crate::events::Landing;
 use crate::{Edges, wide};
 
-const CLASS: &str = "ReixaCell";
-/// Blue, as 0x00BBGGRR.
-const COLOUR: u32 = 0x00d6_4732;
+/// The window class of the cells and its colour, as 0x00BBGGRR: blue to join, orange to change places.
+const JOIN: (&str, u32) = ("ReixaCell", 0x00d6_4732);
+const SWAP: (&str, u32) = ("ReixaSwapCell", 0x0020_70e0);
 const GAP: i32 = 6;
 const FAINT: u8 = 70;
 const STRONG: u8 = 150;
@@ -31,14 +32,17 @@ const STRONG: u8 = 150;
 pub struct Overlay {
     cells: Vec<(HWND, Edges)>,
     lit: Cell<Option<usize>>,
+    /// What the colour stands for.
+    pub landing: Landing,
 }
 
 impl Overlay {
     #[must_use]
-    pub fn show(cells: &[Edges]) -> Self {
-        register_class();
-        let cells = cells.iter().filter_map(|e| Some((cell(*e)?, *e))).collect();
-        let overlay = Self { cells, lit: Cell::new(None) };
+    pub fn show(cells: &[Edges], landing: Landing) -> Self {
+        register_classes();
+        let class = if landing == Landing::Swap { SWAP.0 } else { JOIN.0 };
+        let cells = cells.iter().filter_map(|e| Some((cell(class, *e)?, *e))).collect();
+        let overlay = Self { cells, lit: Cell::new(None), landing };
         overlay.follow_pointer();
         overlay
     }
@@ -82,26 +86,28 @@ const fn holds(e: &Edges, p: POINT) -> bool {
     p.x >= e.0 && p.x < e.2 && p.y >= e.1 && p.y < e.3
 }
 
-fn register_class() {
+fn register_classes() {
     static ONCE: Once = Once::new();
-    ONCE.call_once(|| {
-        let name = wide(CLASS);
-        // SAFETY: `name` lives through the call, which copies it; the brush lives as long as the program.
-        unsafe {
-            let brush = CreateSolidBrush(COLOUR);
-            let class = WNDCLASSW {
-                lpfnWndProc: Some(DefWindowProcW),
-                lpszClassName: name.as_ptr(),
-                hbrBackground: brush,
-                ..Default::default()
-            };
-            RegisterClassW(&raw const class);
-        }
-    });
+    ONCE.call_once(|| [JOIN, SWAP].into_iter().for_each(register));
 }
 
-fn cell(e: Edges) -> Option<HWND> {
-    let name = wide(CLASS);
+fn register((class, colour): (&str, u32)) {
+    let name = wide(class);
+    // SAFETY: `name` lives through the call, which copies it; the brush lives as long as the program.
+    unsafe {
+        let brush = CreateSolidBrush(colour);
+        let class = WNDCLASSW {
+            lpfnWndProc: Some(DefWindowProcW),
+            lpszClassName: name.as_ptr(),
+            hbrBackground: brush,
+            ..Default::default()
+        };
+        RegisterClassW(&raw const class);
+    }
+}
+
+fn cell(class: &str, e: Edges) -> Option<HWND> {
+    let name = wide(class);
     let style = WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST;
     let (x, y, w, t) = (e.0 + GAP, e.1 + GAP, e.2 - e.0 - 2 * GAP, e.3 - e.1 - 2 * GAP);
     let none = std::ptr::null_mut();

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:55:20.823092
-+ Revised: 	2026/12/24 10:12:32.259075
++ Revised: 	2026/12/24 17:35:34.054924
 */
 
 //! The thread that owns the saved document and keeps the windows in place. Everything else asks it.
@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use reixa_layout::{Cell, Document, DragKey, Layout, Point, Rect};
 use reixa_placement::{Dropped, Engine, Handle, Monitor, Open, State};
-use reixa_windows::events::{Drag, Event, HeldKey, Keys, Listener, SharedTargets, active_window, listen};
+use reixa_windows::events::{Drag, Event, HeldKey, Keys, Landing, Listener, SharedTargets, active_window, listen};
 use reixa_windows::monitors::{self, MonitorInfo};
 use reixa_windows::windows;
 
@@ -35,6 +35,8 @@ enum Order {
     Empty(u32),
     /// Give a cell this window, or none.
     Fill((u32, Cell), Option<Handle>),
+    /// Give a cell this window; the one there takes its old cell.
+    Swap((u32, Cell), Handle),
     Quit,
 }
 
@@ -127,6 +129,10 @@ impl Keeper {
         self.send(Order::Fill(target, window));
     }
 
+    pub fn swap(&self, target: (u32, Cell), window: Handle) {
+        self.send(Order::Swap(target, window));
+    }
+
     fn send(&self, order: Order) {
         // The keeper ends only when this is dropped, so nothing is lost here.
         let _ = self.orders.send(order);
@@ -214,6 +220,11 @@ impl Work {
             Order::Allow(holding) => self.holding = holding,
             Order::Empty(grid) => self.empty(grid),
             Order::Fill(target, window) => self.fill(target, window),
+            Order::Swap(target, window) => {
+                if let Some(w) = open_window(window) {
+                    self.swap(target, &w);
+                }
+            }
             Order::Quit => {}
         }
     }
@@ -263,11 +274,32 @@ impl Work {
             return;
         }
         let monitors = areas(&self.now.monitors);
-        let Some(w) = windows::open().into_iter().map(to_open).find(|w| w.handle == drag.handle) else { return };
-        let how = if drag.joins { Dropped::ToPin } else { Dropped::Plain };
+        let Some(w) = open_window(drag.handle) else { return };
         let at = Point { x: drag.pointer.0, y: drag.pointer.1 };
-        if let Some(layout) = self.now.document.layout_mut() {
-            self.engine.dropped(layout, &monitors, (&w, at, how));
+        let Some(layout) = self.now.document.layout_mut() else { return };
+        let how = if drag.landing == Landing::Plain { Dropped::Plain } else { Dropped::ToPin };
+        match self.engine.cell_at(layout, &monitors, at) {
+            Some(target) if drag.landing == Landing::Swap => self.swap(target, &w),
+            _ => self.engine.dropped(layout, &monitors, (&w, at, how)),
+        }
+    }
+
+    fn swap(&mut self, target: (u32, Cell), w: &Open) {
+        let there = self.engine.top(target);
+        let Some(layout) = self.now.document.layout_mut() else { return };
+        self.engine.swap(layout, w, target);
+        self.show_stack(target);
+        let went = there.and_then(|t| self.engine.seats().get(&t)).map(|s| (s.grid, s.cell));
+        if let Some(went) = went.filter(|c| *c != target) {
+            self.show_stack(went);
+        }
+    }
+
+    /// Orders the windows of a cell on the screen as they are stacked. Each goes right behind the top one, the lowest
+    /// first, so the top one ends up in front whatever order the programs answer in.
+    fn show_stack(&self, target: (u32, Cell)) {
+        if let [top, under @ ..] = self.engine.stack(target).as_slice() {
+            under.iter().rev().for_each(|h| windows::put_behind(*h, *top));
         }
     }
 
@@ -279,14 +311,12 @@ impl Work {
 
     fn fill(&mut self, target: (u32, Cell), window: Option<Handle>) {
         let there = self.engine.top(target);
-        let open = windows::open().into_iter().map(to_open).find(|w| Some(w.handle) == window);
+        let open = window.and_then(open_window);
         let Some(layout) = self.now.document.layout_mut() else { return };
         match (open, there) {
             (Some(w), _) => {
                 self.engine.put(layout, &w, target);
-                if let Some(there) = there.filter(|t| *t != w.handle) {
-                    windows::put_behind(there, w.handle);
-                }
+                self.show_stack(target);
             }
             (None, Some(there)) if window.is_none() => self.engine.release(layout, there),
             _ => {}
@@ -396,6 +426,10 @@ const fn held_key(key: DragKey) -> HeldKey {
         DragKey::Alt => HeldKey::Alt,
         DragKey::None => HeldKey::None,
     }
+}
+
+fn open_window(handle: Handle) -> Option<Open> {
+    windows::open().into_iter().map(to_open).find(|w| w.handle == handle)
 }
 
 fn choices(open: &[Open]) -> Vec<Choice> {

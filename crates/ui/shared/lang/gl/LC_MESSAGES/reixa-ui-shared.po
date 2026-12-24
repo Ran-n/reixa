@@ -28,11 +28,11 @@ msgstr "Escoller xanela"
 msgid "Click a cell to choose its window."
 msgstr "Preme nunha cela para escoller a súa xanela."
 
-msgid "Click a cell to choose its window. Or, on your screen, drag a window over a grid: its cells light up, and the window takes the one you drop it on."
-msgstr "Preme nunha cela para escoller a súa xanela. Ou, na túa pantalla, arrastra unha xanela por riba dunha reixa: as celas ilumínanse e a xanela colle a cela onde a soltes."
+msgid "Click a cell to choose its window. Or, on your screen, drag a window over a grid: its cells light up, and the window takes the one you drop it on. Hold Ctrl as well to swap it with the one there."
+msgstr "Preme nunha cela para escoller a súa xanela. Ou, na túa pantalla, arrastra unha xanela por riba dunha reixa: as celas ilumínanse e a xanela colle a cela onde a soltes. Mantén tamén Ctrl para cambiala pola que hai alí."
 
-msgid "Click a cell to choose its window. Or, on your screen, hold {} while you drag a window over a grid, and drop it on a cell."
-msgstr "Preme nunha cela para escoller a súa xanela. Ou, na túa pantalla, mantén {} mentres arrastras unha xanela por riba dunha reixa, e sóltaa nunha cela."
+msgid "Click a cell to choose its window. Or, on your screen, hold {} while you drag a window over a grid, and drop it on a cell. Hold {} as well to swap it with the one there."
+msgstr "Preme nunha cela para escoller a súa xanela. Ou, na túa pantalla, mantén {} mentres arrastras unha xanela por riba dunha reixa, e sóltaa nunha cela. Mantén tamén {} para cambiala pola que hai alí."
 
 msgid "Click a monitor to give it a grid. The others are left alone."
 msgstr "Preme nunha pantalla para poñerlle unha reixa. As demais non se tocan."

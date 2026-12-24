@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:52.674162
-+ Revised: 	2026/12/24 10:12:32.215996
++ Revised: 	2026/12/24 17:35:33.859611
 -->
 
 <div align="center">
@@ -46,7 +46,7 @@ Arranging a dozen windows takes minutes, and one careless drag undoes it. Reixa 
 1. **Open Reixa** from its icon beside the clock and click the monitor you want to arrange.
 2. **Choose 3 rows and 4 columns** in the panel on the right. The picture shows the twelve cells.
 3. **Hold Shift and drag a window** over that monitor. The cells light up; drop the window on one and it takes its shape.
-4. **Drop another window on a cell that is taken** and it settles on top of the one there, which stays.
+4. **Drop another window on a cell that is taken** and it settles on top of the one there, which stays. Hold **Ctrl** as well and the two change places.
 5. **Drag a window out without the key** and it leaves the grid and stays where you put it.
 
 ---
