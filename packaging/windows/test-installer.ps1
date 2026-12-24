@@ -1,13 +1,15 @@
 <#
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 09:12:32.150000
-+ Revised: 	2026/12/23 22:16:50.295757
++ Revised: 	2026/12/24 18:21:19.092168
 #>
 
 # Tests the Windows setup silently: refuses to run while Reixa is installed on this account, then installs,
 # reinstalls over itself and over a running copy, runs the update route the app uses (wait for the closing copy,
 # renew the shortcut spelling, delete the note, reopen the app; and give up on a copy that doesn't close), refuses
-# to uninstall a running copy, and uninstalls, checking that nothing is left.
+# to uninstall a running copy, and uninstalls, checking that nothing is left. That copy is this user's alone; only its
+# first install says so, so the later runs also show that Setup keeps the mode. With administrator rights it then installs
+# as a new user would, for all users, and uninstalls that.
 #
 #   powershell -File packaging\windows\test-installer.ps1 [-Installer <setup.exe>]
 #
@@ -161,6 +163,26 @@ function Remove-LogonEntry {
     if (Get-LogonEntry) { Remove-ItemProperty -Path $RunKey -Name $DisplayName -Confirm:$false }
 }
 
+# A silent install that chooses nothing is for all users: Program Files, the machine's record and Start menu.
+function Test-AllUsers {
+    $folder = Join-Path $env:ProgramFiles $DisplayName
+    $shortcut = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) "$DisplayName.lnk"
+    try {
+        Invoke-Setup $silent $Installer
+        Assert-That (Test-Path (Join-Path $folder 'reixa.exe')) "$folder has no program"
+        Assert-That ((Get-ItemProperty $AllUsersKey).DisplayVersion -eq $version) 'the all-users record has another version'
+        Assert-That (-not (Test-Path $UninstallKey)) 'an all-users install wrote this user''s record'
+        Assert-That (Test-Path $shortcut) "$shortcut is missing"
+    }
+    finally {
+        $remover = Join-Path $folder 'unins000.exe'
+        if (Test-Path $remover) { Start-Process -FilePath $remover -ArgumentList $silent -Wait }
+    }
+    $deadline = (Get-Date).AddSeconds(20)
+    while ((Test-Path $folder) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 250 }
+    foreach ($left in $folder, $AllUsersKey, $shortcut) { Assert-That (-not (Test-Path $left)) "$left was left" }
+}
+
 # Uninstalls, and checks that nothing of the installation is left.
 function Test-Uninstall {
     $code = Invoke-Uninstall
@@ -216,7 +238,7 @@ $env:REIXA_DATA = $configDir
 $running = $null
 $passed = $false
 try {
-    Invoke-Setup ($common + "/LOG=`"$scratch\install.log`"") $Installer
+    Invoke-Setup ($common + '/CURRENTUSER' + "/LOG=`"$scratch\install.log`"") $Installer
     Test-Installed
     Write-Output 'install: ok'
 
@@ -287,11 +309,18 @@ try {
     Assert-That ([bool](Get-LogonEntry)) 'the uninstaller removed another copy''s logon entry'
     Write-Output 'uninstall leaves another copy''s logon entry: ok'
 
-    Invoke-Setup ($common + "/LOG=`"$scratch\again.log`"") $Installer
+    Invoke-Setup ($common + '/CURRENTUSER' + "/LOG=`"$scratch\again.log`"") $Installer
     Set-ItemProperty -Path $RunKey -Name $DisplayName -Value "`"$exePath`" --minimized"
     Test-Uninstall
     Assert-That (-not (Get-LogonEntry)) 'the uninstaller left its logon entry'
     Write-Output 'uninstall leaves nothing: ok'
+
+    $me = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+    if ($me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        Test-AllUsers
+        Write-Output 'install for all users by default, and uninstall: ok'
+    }
+    else { Write-Warning 'the all-users install was not tested: it needs administrator rights' }
     $passed = $true
 }
 finally {

@@ -1,14 +1,14 @@
 <#
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 09:12:32.079628
-+ Revised: 	2026/12/23 21:48:25.399881
++ Revised: 	2026/12/24 18:21:18.962685
 #>
 
 # Builds the Windows setup (installer) with Inno Setup 6, into a folder, under the name reixa-asset-name gives:
 #   packaging\windows\build-installer.ps1
 #   packaging\windows\build-installer.ps1 -Binary target\x86_64-pc-windows-msvc\release\reixa.exe -OutputDir dist
-# The version comes from Cargo.toml. The setup installs that exe under the name reixa.exe, per user (or for all
-# users, when its dialog asks): it is the same binary as the portable release. Relative paths are taken from the
+# The version comes from Cargo.toml. The setup installs that exe under the name reixa.exe, for all users (or for
+# one, when its dialog is told so): it is the same binary as the portable release. Relative paths are taken from the
 # repository root. Needs Inno Setup 6 (winget install JRSoftware.InnoSetup), on PATH or where its installer puts it.
 
 param(

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 21:48:24.467667
-+ Revised: 	2026/12/24 17:44:26.263416
++ Revised: 	2026/12/24 18:21:18.873663
 -->
 
 # Design decisions
@@ -41,6 +41,9 @@ Reixa starts with Windows and closing its window hides it. Its work is in the ba
 A release is offered only when both proofs exist: a BLAKE3 checksum and an Ed25519 signature in minisign's format that names the version, the file and the
 checksum. The signature is checked before the download starts and again over the bytes that came. GitHub and GitLab are both asked, so one of them can't hide a
 release. An installed copy updates through its installer, so shortcuts and uninstaller stay right; a portable copy replaces itself.
+
+The installer proposes all users. Each update then asks for administrator permission, which an installation for one user, still offered, never needs.
+An all-users copy replaces itself through an administrator's run, which also brings the installed-app record up to date.
 
 The updater's settings are in a file of their own: they change on the interface's thread, and the layouts belong to the keeper's.
 

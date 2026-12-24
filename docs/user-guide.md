@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 21:48:24.937050
-+ Revised: 	2026/12/24 17:44:26.444645
++ Revised: 	2026/12/24 18:21:18.921129
 -->
 
 # Reixa user guide
@@ -70,7 +70,7 @@ Changes are saved as you make them.
 
 Reixa looks for a new version once a day and shows a bar when there is one.
 
-- **Update and restart** downloads it, checks its signature, installs it and opens Reixa again.
+- **Update and restart** downloads it, checks its signature, installs it and opens Reixa again. When Reixa is installed for all users, Windows asks for administrator permission first.
 - **Skip this version** stays quiet until a newer one. **Stop skipping**, in Settings, undoes it.
 - **Check now** and **Check for updates automatically** are in Settings.
 

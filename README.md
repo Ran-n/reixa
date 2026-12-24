@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:52.674162
-+ Revised: 	2026/12/24 17:35:33.859611
++ Revised: 	2026/12/24 18:21:18.829550
 -->
 
 <div align="center">
@@ -58,7 +58,7 @@ Reixa is for Windows 10 (version 1809) or newer, 64-bit. Get it from the
 
 | File (`X.Y.Z` is the version) | What it is |
 |---|---|
-| **`reixa-X.Y.Z-windows-x86_64-setup.exe`** | **The installer. Pick this one.** It installs Reixa for your user, with no administrator password: a Start menu entry, an optional desktop shortcut and an uninstaller. |
+| **`reixa-X.Y.Z-windows-x86_64-setup.exe`** | **The installer. Pick this one.** It installs Reixa for everyone on the computer, so Windows asks for administrator permission; you can choose to install it only for you, which needs none. It adds a Start menu entry, an optional desktop shortcut and an uninstaller. |
 | `reixa-X.Y.Z-windows-x86_64-portable.exe` | The portable version: one file that runs from wherever you put it. |
 
 Reixa needs a licence key; its first screen links to the page that says how to get one. It offers new versions by

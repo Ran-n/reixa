@@ -1,12 +1,11 @@
 ﻿; ------------------------------------------------------------------------------
 ;+ Authors: 	Ran# <ran.hash@proton.me>
 ;+ Created: 	2026/12/02 09:11:29.644537
-;+ Revised: 	2026/12/23 22:35:55.489970
+;+ Revised: 	2026/12/24 18:21:19.012674
 ; ------------------------------------------------------------------------------
 
-; Reixa installer: per user, no elevation, into %LOCALAPPDATA%\Programs\Reixa, so the in-app
-; updater can run it silently. An all-users install (the dialog's choice, or the mode an earlier
-; install was made in) goes to Program Files with administrator rights; an update keeps its mode.
+; Reixa installer: for all users, into Program Files with administrator rights. The dialog, or /CURRENTUSER,
+; installs for this user alone instead, into %LOCALAPPDATA%\Programs\Reixa. An update keeps the mode the copy has.
 ; Built by build-installer.ps1, which passes /DAppVersion, /DNumericVersion, /DSourceExe,
 ; /DOutputDir and /DOutputName (the asset name from reixa-asset-name, the one place it is made).
 
@@ -49,10 +48,10 @@ AppUpdatesURL=https://github.com/Ran-n/reixa/releases
 DefaultDirName={autopf}\{#AppDisplayName}
 DisableProgramGroupPage=yes
 DisableDirPage=auto
-; Per user, lowest privileges. "dialog" lets a new install choose all users, and UsePreviousPrivileges
-; keeps an existing install in its own mode and folder, so an update of an all-users install runs
-; with administrator rights and replaces that copy, not a second per-user one beside it.
-PrivilegesRequired=lowest
+; For all users, and the dialog says so first. "dialog" has to stay: without it Setup ignores
+; UsePreviousPrivileges, which keeps an existing install in its own mode and folder. A per-user copy updating
+; itself would then become a second, all-users one.
+PrivilegesRequired=admin
 PrivilegesRequiredOverridesAllowed=dialog
 UsePreviousPrivileges=yes
 ArchitecturesAllowed=x64compatible
