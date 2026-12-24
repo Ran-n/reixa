@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 18:35:19.501439
-+ Revised: 	2026/12/24 18:42:01.407358
++ Revised: 	2026/12/24 22:25:32.937411
 */
 
 //! The updater's concrete pieces for Reixa: HTTPS, the program swap (`replacer`) or, for an
@@ -27,8 +27,8 @@ use reixa_network::{HttpClient, HttpOptions, UreqHttp};
 use reixa_ui_update::{HttpFactory, Purpose, UpdateServices};
 use reixa_update::signature::trusted_keys;
 use reixa_update::{
-    Form, InstallRecord, Replacer, SourceUrls, build, clean_leftovers, current_version, download_folder,
-    is_installed_copy, sync_registration,
+    Form, InstalledFor, Replacer, SourceUrls, build, clean_leftovers, current_version, download_folder, installed_for,
+    sync_registration,
 };
 use semver::Version;
 
@@ -51,7 +51,7 @@ pub fn services(cache: &Path, copy: Copy) -> UpdateServices {
     let scratch = reixa_update::overrides::value(reixa_update::overrides::REPLACE_VAR).map(PathBuf::from);
     let program = scratch.clone().unwrap_or_else(program_path);
     let downloads = download_folder(cache);
-    let installed = scratch.is_none().then(|| installed_folder(&program)).flatten();
+    let installed = scratch.is_none().then(|| installed_copy(&program)).flatten();
     let form = if installed.is_some() { Form::Setup } else { Form::Portable };
     let replacer = replacer(scratch, installed, &program, &downloads);
     let sources = SourceUrls::current();
@@ -118,34 +118,24 @@ fn program_path() -> PathBuf {
     })
 }
 
-/// The program's folder when it is the copy the installer put in place, for this user or for all.
-fn installed_folder(program: &Path) -> Option<PathBuf> {
+/// The program's folder, and whom it is installed for, when it is the copy the installer put in place.
+fn installed_copy(program: &Path) -> Option<(PathBuf, InstalledFor)> {
     let folder = program.parent()?;
-    let (own, shared) = (WindowsRecord::per_user(), WindowsRecord::all_users());
-    is_recorded(folder, &[&own, &shared]).then(|| folder.to_owned())
-}
-
-/// Whether one of the records names this folder. One that can't be read counts as not naming it.
-fn is_recorded(folder: &Path, records: &[&dyn InstallRecord]) -> bool {
-    records.iter().any(|record| {
-        is_installed_copy(*record, folder).unwrap_or_else(|error| {
-            log::warn!(target: LOG, "an installed-app record couldn't be read: {error}");
-            false
-        })
-    })
+    let whom = installed_for(folder, &WindowsRecord::per_user(), &WindowsRecord::all_users())?;
+    Some((folder.to_owned(), whom))
 }
 
 /// What puts a verified download in place: the scratch file in tests, the installer for an
 /// installed copy, else the program's own swap.
 fn replacer(
     scratch: Option<PathBuf>,
-    installed: Option<PathBuf>,
+    installed: Option<(PathBuf, InstalledFor)>,
     program: &Path,
     downloads: &Path,
 ) -> Arc<dyn Replacer> {
     match (scratch, installed) {
         (Some(target), _) => Arc::new(MoveOnto { target }),
-        (None, Some(folder)) => Arc::new(RunSetup::new(folder, downloads.to_owned())),
+        (None, Some((folder, whom))) => Arc::new(RunSetup::new(folder, whom, downloads.to_owned())),
         (None, None) => Arc::new(SelfReplace { program: program.to_owned() }),
     }
 }
@@ -179,38 +169,5 @@ fn http_factory(transport: Transport) -> HttpFactory {
 fn request_close() {
     if let Err(error) = slint::quit_event_loop() {
         log::warn!(target: LOG, "the window couldn't be closed for the restart: {error}");
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use reixa_update::RecordValues;
-
-    use super::*;
-
-    struct Record(Result<Option<&'static str>, String>);
-
-    impl InstallRecord for Record {
-        fn installed_folder(&self) -> Result<Option<PathBuf>, String> {
-            self.0.clone().map(|folder| folder.map(PathBuf::from))
-        }
-
-        fn version(&self) -> Result<Option<String>, String> {
-            Ok(None)
-        }
-
-        fn write(&self, _: &RecordValues) -> Result<(), String> {
-            Ok(())
-        }
-    }
-
-    #[test]
-    fn a_copy_for_one_user_or_for_all_updates_through_the_installer() {
-        let shared = Path::new(r"C:\Program Files\Reixa");
-        let (none, all) = (Record(Ok(None)), Record(Ok(Some(r"C:\Program Files\Reixa\"))));
-        assert!(is_recorded(shared, &[&none, &all]), "for all users");
-        assert!(is_recorded(shared, &[&all, &none]), "for one");
-        assert!(is_recorded(shared, &[&Record(Err("denied".into())), &all]), "the other record still counts");
-        assert!(!is_recorded(Path::new(r"D:\tools"), &[&none, &all]), "a portable copy");
     }
 }

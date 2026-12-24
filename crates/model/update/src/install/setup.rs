@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/21 17:10:49.010956
-+ Revised: 	2026/12/23 21:48:01.684522
++ Revised: 	2026/12/24 22:25:33.248323
 */
 
 //! An installed copy updates through its installer, so the shortcuts, the uninstaller and the
@@ -14,6 +14,8 @@
 use std::path::{Path, PathBuf};
 
 use semver::Version;
+
+use crate::registration::InstalledFor;
 
 /// Every setup run with no window and no question: an error ends it instead of asking.
 const SILENT: [&str; 3] = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"];
@@ -58,6 +60,9 @@ pub struct SetupRun<'a> {
     pub note: &'a Path,
     pub reopen: Reopen,
     pub running: RunningCopy,
+    /// Said to the setup, which would otherwise look for itself, and with both an all-users record and this
+    /// user's it would take its default (all users) for either copy.
+    pub installed_for: InstalledFor,
 }
 
 impl SetupRun<'_> {
@@ -65,6 +70,7 @@ impl SetupRun<'_> {
     /// replaces anything. `/REOPEN` starts the app again when the setup ends, finished or not.
     pub fn arguments(&self) -> Vec<String> {
         let mut arguments: Vec<String> = SILENT.iter().map(|flag| (*flag).to_owned()).collect();
+        arguments.push(mode_switch(self.installed_for).to_owned());
         arguments.push(format!("/DIR={}", self.folder.display()));
         arguments.push(format!("/LOG={}", self.log.display()));
         arguments.push(format!("/PENDING={}", self.note.display()));
@@ -73,6 +79,14 @@ impl SetupRun<'_> {
         }
         arguments.push(format!("/REOPEN={}", self.reopen.word()));
         arguments
+    }
+}
+
+/// Setup's own switch for the mode a copy was installed in.
+fn mode_switch(installed_for: InstalledFor) -> &'static str {
+    match installed_for {
+        InstalledFor::OneUser => "/CURRENTUSER",
+        InstalledFor::AllUsers => "/ALLUSERS",
     }
 }
 
@@ -134,6 +148,7 @@ mod tests {
             note: Path::new(r"C:\cache\updates\reixa-setup-pending.txt"),
             reopen: Reopen::Tray,
             running: RunningCopy::WaitForItToQuit,
+            installed_for: InstalledFor::OneUser,
         };
         assert_eq!(
             run.arguments(),
@@ -141,6 +156,7 @@ mod tests {
                 "/VERYSILENT",
                 "/SUPPRESSMSGBOXES",
                 "/NORESTART",
+                "/CURRENTUSER",
                 r"/DIR=C:\Users\x\AppData\Local\Programs\reixa",
                 r"/LOG=C:\cache\updates\setup.log",
                 r"/PENDING=C:\cache\updates\reixa-setup-pending.txt",
@@ -148,7 +164,9 @@ mod tests {
                 "/REOPEN=tray",
             ]
         );
-        let other = SetupRun { running: RunningCopy::CloseIt, ..run }.arguments();
+        let other =
+            SetupRun { running: RunningCopy::CloseIt, installed_for: InstalledFor::AllUsers, ..run }.arguments();
+        assert_eq!(other[3], "/ALLUSERS");
         assert!(!other.iter().any(|argument| argument.starts_with("/WAITQUIT")), "{other:?}");
     }
 

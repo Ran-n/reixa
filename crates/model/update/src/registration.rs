@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/09 17:10:25.711861
-+ Revised: 	2026/12/23 21:48:03.035685
++ Revised: 	2026/12/24 22:25:33.325957
 */
 
 //! Keeping the system's installed-app record at the running version after an in-app update,
@@ -79,6 +79,33 @@ pub fn sync_registration(
 /// Whether the program in `program_folder` is the copy the installer put in place.
 pub fn is_installed_copy(record: &dyn InstallRecord, program_folder: &Path) -> Result<bool, String> {
     Ok(record.installed_folder()?.is_some_and(|installed| same_folder(&installed, program_folder)))
+}
+
+/// Whom the installer put a copy in place for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InstalledFor {
+    OneUser,
+    AllUsers,
+}
+
+/// Whom the program in `program_folder` is installed for, from this user's record (`own`) and the
+/// machine's (`shared`); `None` for a portable copy. A record that can't be read is logged and counts as
+/// not naming the folder, so the other one still does.
+pub fn installed_for(
+    program_folder: &Path,
+    own: &dyn InstallRecord,
+    shared: &dyn InstallRecord,
+) -> Option<InstalledFor> {
+    let names = |record| {
+        is_installed_copy(record, program_folder).unwrap_or_else(|error| {
+            tracing::warn!(target: "reixa::update", %error, "an installed-app record couldn't be read");
+            false
+        })
+    };
+    if names(shared) {
+        return Some(InstalledFor::AllUsers);
+    }
+    names(own).then_some(InstalledFor::OneUser)
 }
 
 /// Whether the installed copy runs a version other than its record says. An update that swapped
@@ -192,6 +219,29 @@ mod tests {
         assert_eq!(is_installed_copy(&record, Path::new(RUNNING)), Ok(true));
         assert_eq!(is_installed_copy(&record, Path::new(r"D:\tools")), Ok(false));
         assert_eq!(is_installed_copy(&Fake::default(), Path::new(RUNNING)), Ok(false));
+    }
+
+    #[test]
+    fn a_copy_is_installed_for_whom_its_record_says() {
+        struct Unreadable;
+        impl InstallRecord for Unreadable {
+            fn installed_folder(&self) -> Result<Option<PathBuf>, String> {
+                Err("denied".to_owned())
+            }
+            fn version(&self) -> Result<Option<String>, String> {
+                Ok(None)
+            }
+            fn write(&self, _: &RecordValues) -> Result<(), String> {
+                Ok(())
+            }
+        }
+        let (none, here) = (Fake::default(), installed("0.1.0"));
+        let folder = Path::new(RUNNING);
+        assert_eq!(installed_for(folder, &here, &none), Some(InstalledFor::OneUser));
+        assert_eq!(installed_for(folder, &none, &here), Some(InstalledFor::AllUsers));
+        assert_eq!(installed_for(folder, &Unreadable, &here), Some(InstalledFor::AllUsers));
+        assert_eq!(installed_for(folder, &here, &Unreadable), Some(InstalledFor::OneUser));
+        assert_eq!(installed_for(Path::new(r"D:\tools"), &here, &here), None, "a portable copy");
     }
 
     #[test]

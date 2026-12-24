@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/10 08:19:51.743531
-+ Revised: 	2026/12/23 21:47:59.395395
++ Revised: 	2026/12/24 22:25:33.097501
 */
 
 //! Choosing how the program is replaced: directly, or through the administrator's copy of this
@@ -14,6 +14,7 @@ use reixa_desktop::sibling;
 
 use crate::install::reason::{Note, take_note};
 use crate::install::{InstallError, Staged};
+use crate::registration::InstalledFor;
 
 /// The helper's argument: `reixa --replace-installed <download>`. The download's signature
 /// and the program are found by the helper itself, so nothing else is passed.
@@ -44,6 +45,18 @@ pub fn route(probe: io::Result<()>) -> io::Result<Route> {
         Ok(()) => Ok(Route::Direct),
         Err(error) if error.kind() == io::ErrorKind::PermissionDenied => Ok(Route::Elevated),
         Err(error) => Err(error),
+    }
+}
+
+/// The route for an installed copy's setup. The administrator's run installs for all users, so one user's own
+/// copy never takes it: it may be answered by another account, and it would change whose copy this is.
+pub fn setup_route(probe: io::Result<()>, installed_for: InstalledFor) -> io::Result<Route> {
+    match (route(probe)?, installed_for) {
+        (Route::Elevated, InstalledFor::OneUser) => Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "this user can't write to the folder of their own copy",
+        )),
+        (way, _) => Ok(way),
     }
 }
 

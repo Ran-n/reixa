@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/09 17:10:25.614743
-+ Revised: 	2026/12/24 18:42:01.442508
++ Revised: 	2026/12/24 22:25:33.057230
 */
 
 //! Putting a verified download in place of the running program, restarting it, and clearing
@@ -28,7 +28,7 @@ mod setup;
 
 pub use elevation::{
     EXIT_DONE, EXIT_FAILED, EXIT_SWAPPED, REPLACE_FLAG, Route, elevated_outcome, elevation_declined, helper_arguments,
-    route, run_elevated_replace,
+    route, run_elevated_replace, setup_route,
 };
 pub use helper::{HelperExit, HelperPorts, Scene, SetupLauncher, Trust, run_helper};
 pub use reason::HelperReason;

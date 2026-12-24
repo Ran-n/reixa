@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 18:35:20.153709
-+ Revised: 	2026/12/23 21:47:55.882610
++ Revised: 	2026/12/24 22:25:32.977267
 */
 
 //! An installed copy updates through its installer, so the shortcuts, the uninstaller and the
@@ -17,8 +17,8 @@ use std::sync::{Mutex, PoisonError};
 
 use reixa_desktop::{copy_fresh, create_fresh, launch_detached_pid, probe_beside, run_elevated};
 use reixa_update::{
-    InstallError, PENDING_NOTE, PendingSetup, Reopen, Replacer, Route, RunningCopy, SetupRun, Staged, copy_has_hash,
-    route, run_elevated_replace, setup_log_name, staged_setup_name,
+    InstallError, InstalledFor, PENDING_NOTE, PendingSetup, Reopen, Replacer, Route, RunningCopy, SetupRun, Staged,
+    copy_has_hash, run_elevated_replace, setup_log_name, setup_route, staged_setup_name,
 };
 use semver::Version;
 
@@ -61,14 +61,15 @@ impl Staged for Kept {
 pub struct RunSetup {
     /// The folder the installed program is in.
     folder: PathBuf,
+    installed_for: InstalledFor,
     /// The download folder, where the setup, its log and the note are kept.
     updates: PathBuf,
     kept: Mutex<Option<Kept>>,
 }
 
 impl RunSetup {
-    pub fn new(folder: PathBuf, updates: PathBuf) -> Self {
-        Self { folder, updates, kept: Mutex::new(None) }
+    pub fn new(folder: PathBuf, installed_for: InstalledFor, updates: PathBuf) -> Self {
+        Self { folder, installed_for, updates, kept: Mutex::new(None) }
     }
 
     fn kept(&self) -> Option<Kept> {
@@ -77,7 +78,7 @@ impl RunSetup {
 
     /// Starts the kept setup: checked again first (the folder is the user's), its note written before
     /// it runs, and the note removed again if it never starts. The program's own folder decides the
-    /// route: a folder this user can write runs the setup directly; any other goes through the
+    /// route: a folder this user can write runs the setup directly; an all-users copy's goes through the
     /// administrator's run, which starts the same setup and writes the note's process id itself.
     fn start(&self, reopen: Reopen, program: &Path) -> io::Result<()> {
         let kept = self.kept().ok_or_else(|| io::Error::other("no setup is kept"))?;
@@ -91,10 +92,16 @@ impl RunSetup {
             discard_note(&note);
             return Err(error);
         }
-        let run =
-            SetupRun { folder: &self.folder, log: &log, note: &note, reopen, running: RunningCopy::WaitForItToQuit };
+        let run = SetupRun {
+            folder: &self.folder,
+            log: &log,
+            note: &note,
+            reopen,
+            running: RunningCopy::WaitForItToQuit,
+            installed_for: self.installed_for,
+        };
         log::info!(target: LOG, "starting the installer for {}", kept.version);
-        let started = match route(probe_beside(program)) {
+        let started = match setup_route(probe_beside(program), self.installed_for) {
             Ok(Route::Direct) => launch_direct(&kept.path, &run.arguments(), &note, &pending),
             Ok(Route::Elevated) => {
                 run_elevated_replace(program, &kept, &run_elevated).map_err(|error| io::Error::other(error.to_string()))

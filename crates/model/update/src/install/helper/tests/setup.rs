@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 19:11:59.586883
-+ Revised: 	2026/12/23 21:48:01.253556
++ Revised: 	2026/12/24 22:25:33.210095
 */
 
 //! The helper's setup branch: a verified setup is copied beside the program, checked there, and
@@ -70,7 +70,8 @@ fn a_verified_setup_is_copied_beside_the_program_and_started_with_the_installer_
     assert!(arguments.starts_with(&[
         "/VERYSILENT".to_owned(),
         "/SUPPRESSMSGBOXES".to_owned(),
-        "/NORESTART".to_owned()
+        "/NORESTART".to_owned(),
+        "/ALLUSERS".to_owned()
     ]));
     assert!(arguments.contains(&format!("/DIR={}", app.display())), "{arguments:?}");
     assert!(

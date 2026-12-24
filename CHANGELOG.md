@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:15.000557
-+ Revised: 	2026/12/24 19:25:15.862982
++ Revised: 	2026/12/24 22:25:32.899048
 -->
 
 # Changelog
@@ -10,6 +10,11 @@ All notable changes to Reixa. The format is [Keep a Changelog](https://keepachan
 follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+### Fixed
+
+- Fixed an update taking a copy installed for one user as one for all users on a computer that has both: the installer is now
+  told which copy it updates.
 
 ## [0.4.0] - 2026-12-24
 

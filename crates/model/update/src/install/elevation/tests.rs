@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/10 09:24:07.061937
-+ Revised: 	2026/12/23 21:47:59.697459
++ Revised: 	2026/12/24 22:25:33.135179
 */
 
 use std::cell::RefCell;
@@ -46,6 +46,16 @@ fn a_writable_folder_is_replaced_directly() {
 fn access_denied_needs_the_administrator() {
     let denied = io::Error::from(io::ErrorKind::PermissionDenied);
     assert_eq!(route(Err(denied)).unwrap(), Route::Elevated);
+}
+
+#[test]
+fn only_an_all_users_copy_sends_its_setup_to_the_administrator() {
+    let denied = || Err(io::Error::from(io::ErrorKind::PermissionDenied));
+    assert_eq!(setup_route(denied(), InstalledFor::AllUsers).unwrap(), Route::Elevated);
+    assert_eq!(setup_route(Ok(()), InstalledFor::AllUsers).unwrap(), Route::Direct);
+    assert_eq!(setup_route(Ok(()), InstalledFor::OneUser).unwrap(), Route::Direct);
+    let refused = setup_route(denied(), InstalledFor::OneUser).unwrap_err();
+    assert_eq!(refused.kind(), io::ErrorKind::PermissionDenied);
 }
 
 #[test]
