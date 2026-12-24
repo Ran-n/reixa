@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:14.092936
-+ Revised: 	2026/12/23 15:49:19.313166
++ Revised: 	2026/12/24 10:12:32.593441
 */
 
 //! Other programs' windows: listing them and moving them.
@@ -16,8 +16,8 @@ use windows_sys::Win32::UI::HiDpi::{
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GUI_INMOVESIZE, GUITHREADINFO, GW_OWNER, GWL_EXSTYLE, GWL_STYLE, GetGUIThreadInfo, GetWindow,
     GetWindowLongW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible, IsZoomed,
-    SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER, SetForegroundWindow, SetWindowPos, WS_CAPTION,
-    WS_EX_TOOLWINDOW, WS_THICKFRAME,
+    SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow,
+    SetWindowPos, WS_CAPTION, WS_EX_TOOLWINDOW, WS_THICKFRAME,
 };
 use windows_sys::core::BOOL;
 
@@ -136,6 +136,13 @@ pub fn place(handle: isize, to: Edges) {
     let flags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS;
     // SAFETY: a plain call on a handle; it fails harmlessly when the window is gone.
     unsafe { SetWindowPos(h, std::ptr::null_mut(), left, top, right - left, bottom - top, flags) };
+}
+
+/// Puts a window right behind another one, without activating either.
+pub fn put_behind(handle: isize, front: isize) {
+    let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS;
+    // SAFETY: a plain call on two handles; it fails harmlessly when a window is gone.
+    unsafe { SetWindowPos(handle as HWND, front as HWND, 0, 0, 0, 0, flags) };
 }
 
 /// Brings this program's visible window to the front, after the user asked for it.

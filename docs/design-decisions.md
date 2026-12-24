@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 21:48:24.467667
-+ Revised: 	2026/12/23 21:48:24.467667
++ Revised: 	2026/12/24 10:12:32.634957
 -->
 
 # Design decisions
@@ -18,6 +18,9 @@ wiring of the main window is in `app/reixa`, because all of it changes the one s
 
 Reixa first put matching windows in cells by itself, and people found their windows taken. Now a window joins when it is dropped with a key held, picked
 from a cell's list, or matched by a rule. A drag without the key takes it out.
+
+A window dropped on a taken cell settles on top and nothing else moves. Before 0.2.0 the other window went to its old cell or a free one, and a full
+grid grew a column for it, which moved windows the user hadn't touched. What a full grid does now only concerns windows a rule brings.
 
 ## 3. A thread owns the document
 

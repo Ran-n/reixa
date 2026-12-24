@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.703120
-+ Revised: 	2026/12/23 17:29:42.444456
++ Revised: 	2026/12/24 10:12:53.137901
 */
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -57,13 +57,20 @@ impl Engine {
         }
     }
 
-    /// Gives a window the cell the user chose for it.
-    pub fn put(&mut self, layout: &mut Layout, w: &Open, target: (u32, Cell)) {
-        if self.seats.0.contains_key(&w.handle) {
-            self.move_to(layout, w.handle, target);
-        } else {
-            self.pin(layout, w, target);
+    /// Gives a window the cell the user chose for it, on top of whoever is there. The others stay.
+    pub fn put(&mut self, layout: &mut Layout, w: &Open, (grid, cell): (u32, Cell)) {
+        self.released.remove(&w.handle);
+        let old = self.seats.0.remove(&w.handle);
+        if let Some(g) = old.and_then(|s| layout.grid_mut(s.grid)) {
+            g.forget(w.handle);
         }
+        self.seat(layout, w, (grid, cell, SeatedBy::Hand));
+    }
+
+    /// The window on top in a cell.
+    #[must_use]
+    pub fn top(&self, (grid, cell): (u32, Cell)) -> Option<Handle> {
+        self.seats.at(grid, cell)
     }
 
     /// Takes every window out of a grid; they stay where they are on the screen.
@@ -77,17 +84,18 @@ impl Engine {
         }
     }
 
-    /// Moves a seated window to a cell; whoever sits there takes its old one.
+    /// Moves a seated window to a cell; the one on top there takes its old one.
     pub fn move_to(&mut self, layout: &mut Layout, handle: Handle, (grid, cell): (u32, Cell)) {
         let other = self.seats.at(grid, cell).filter(|o| *o != handle);
+        let turn = self.seats.next_turn();
         let Some(seat) = self.seats.0.get_mut(&handle) else { return };
         let old = (seat.grid, seat.cell);
-        (seat.grid, seat.cell, seat.tries) = (grid, cell, 0);
+        (seat.grid, seat.cell, seat.turn, seat.tries) = (grid, cell, turn, 0);
         if let Some(g) = layout.grid_mut(old.0) {
-            g.forget(old.1);
+            g.forget(handle);
         }
         if let Some(other) = other.and_then(|o| self.seats.0.get_mut(&o)) {
-            (other.grid, other.cell, other.tries) = (old.0, old.1, 0);
+            (other.grid, other.cell, other.turn, other.tries) = (old.0, old.1, turn, 0);
         }
         for h in [Some(handle), other].into_iter().flatten() {
             self.note(layout, h);
@@ -99,7 +107,7 @@ impl Engine {
         let Some(seat) = self.seats.0.remove(&handle) else { return };
         self.released.insert(handle);
         if let Some(g) = layout.grid_mut(seat.grid) {
-            g.forget(seat.cell);
+            g.forget(handle);
         }
     }
 
@@ -121,21 +129,6 @@ impl Engine {
             cells.extend(grid.extra_cells());
         }
         cells.into_iter().map(|c| (c, grid.rect(c, area, columns))).collect()
-    }
-
-    /// The user's choice wins over the window already there, which moves to a free cell, or stays underneath
-    /// when there is none.
-    fn pin(&mut self, layout: &mut Layout, w: &Open, (id, cell): (u32, Cell)) {
-        let there = self.seats.at(id, cell);
-        self.released.remove(&w.handle);
-        self.seat(layout, w, (id, cell, SeatedBy::Hand));
-        let Some(there) = there else { return };
-        let Some(grid) = layout.grid(id) else { return };
-        let next = self.seats.pick(grid, "", "");
-        if let (Some(next), Some(seat)) = (next, self.seats.0.get_mut(&there)) {
-            (seat.cell, seat.tries) = (next, 0);
-            self.note(layout, there);
-        }
     }
 
     fn follow_grid_changes(&mut self, layout: &Layout) {
@@ -199,7 +192,8 @@ impl Engine {
         }
     }
 
-    /// The windows joining a grid: returning ones first, then in the order they are on the screen.
+    /// The windows joining a grid: those that were in it, in the order they were stacked, then returning ones,
+    /// then in the order they are on the screen.
     fn joining<'a>(
         &self,
         layout: &Layout,
@@ -211,7 +205,8 @@ impl Engine {
         let mut new: Vec<_> = open.iter().filter_map(|w| Some((w, self.joins(grid, w)?))).collect();
         new.sort_by_key(|(w, _)| {
             let returning = self.seats.old_cell(grid, &w.info.app, &w.info.title).is_some();
-            (!returning, row_of(grid, area, w.frame), w.frame.left, w.handle)
+            let stacked = grid.places.iter().position(|p| p.window == w.handle).unwrap_or(usize::MAX);
+            (stacked, !returning, row_of(grid, area, w.frame), w.frame.left, w.handle)
         });
         new
     }
@@ -229,14 +224,15 @@ impl Engine {
 
     fn seat(&mut self, layout: &mut Layout, w: &Open, (grid, cell, by): (u32, Cell, SeatedBy)) {
         let (app, title) = (w.info.app.clone(), w.info.title.clone());
-        self.seats.0.insert(w.handle, Seat { grid, cell, by, app, title, last: Rect::default(), tries: 0 });
+        let turn = self.seats.next_turn();
+        self.seats.0.insert(w.handle, Seat { grid, cell, by, app, title, turn, last: Rect::default(), tries: 0 });
         self.note(layout, w.handle);
     }
 
     fn note(&self, layout: &mut Layout, handle: Handle) {
         let Some(seat) = self.seats.0.get(&handle) else { return };
         let Some(grid) = layout.grid_mut(seat.grid) else { return };
-        seat.note_in(grid, handle);
+        seat.note_in(grid, handle, &self.seats.stacked(seat.grid, seat.cell));
     }
 
     fn moves(&mut self, layout: &Layout, monitors: &[Monitor], open: &[Open]) -> Vec<Move> {

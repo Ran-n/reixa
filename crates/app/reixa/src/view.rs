@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:55:22.022152
-+ Revised: 	2026/12/23 21:47:56.481658
++ Revised: 	2026/12/24 10:12:52.981604
 */
 
 //! Turns what the keeper knows into what the window draws.
@@ -127,8 +127,12 @@ fn draw_map(window: &ReixaWindow, s: &Snapshot, hidden: &[String]) {
 
 fn cell_view(s: &Snapshot, frame: Frame, ((grid, cell, rect), chosen): ((u32, Cell, Rect), Chosen)) -> CellView {
     let (x, y, w, h) = frame.share(rect);
-    let seated = s.seated.iter().find(|w| w.grid == grid && w.cell == cell);
+    let mut here = s.seated.iter().filter(|w| w.grid == grid && w.cell == cell);
+    let seated = here.next();
+    let under = here.count();
     let title = seated.map(|w| if w.title.is_empty() { &w.app } else { &w.title });
+    // the number first, because a small cell cuts the end off
+    let title = title.map(|t| if under > 0 { format!("(+{under}) {t}") } else { t.clone() });
     CellView {
         grid: grid as i32,
         row: cell.row as i32,

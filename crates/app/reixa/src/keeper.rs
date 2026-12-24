@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:55:20.823092
-+ Revised: 	2026/12/23 22:16:49.411579
++ Revised: 	2026/12/24 10:12:32.259075
 */
 
 //! The thread that owns the saved document and keeps the windows in place. Everything else asks it.
@@ -278,11 +278,16 @@ impl Work {
     }
 
     fn fill(&mut self, target: (u32, Cell), window: Option<Handle>) {
-        let there = self.engine.seats().iter().find(|(_, s)| (s.grid, s.cell) == target).map(|(h, _)| *h);
+        let there = self.engine.top(target);
         let open = windows::open().into_iter().map(to_open).find(|w| Some(w.handle) == window);
         let Some(layout) = self.now.document.layout_mut() else { return };
         match (open, there) {
-            (Some(w), _) => self.engine.put(layout, &w, target),
+            (Some(w), _) => {
+                self.engine.put(layout, &w, target);
+                if let Some(there) = there.filter(|t| *t != w.handle) {
+                    windows::put_behind(there, w.handle);
+                }
+            }
             (None, Some(there)) if window.is_none() => self.engine.release(layout, there),
             _ => {}
         }
@@ -326,9 +331,12 @@ impl Work {
         }
     }
 
+    /// Every window in a cell; of those stacked in one, the top one comes first.
     fn seated(&self) -> Vec<Seated> {
-        let seats = self.engine.seats().iter();
+        let mut seats: Vec<_> = self.engine.seats().iter().collect();
+        seats.sort_by_key(|(_, s)| std::cmp::Reverse(s.turn));
         seats
+            .into_iter()
             .map(|(h, s)| Seated { handle: *h, grid: s.grid, cell: s.cell, title: s.title.clone(), app: s.app.clone() })
             .collect()
     }

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 21:48:24.937050
-+ Revised: 	2026/12/23 23:11:55.484185
++ Revised: 	2026/12/24 10:12:53.079165
 -->
 
 # Reixa user guide
@@ -32,8 +32,8 @@ The small map on the left chooses which monitors a layout uses. The others are n
 
 ## Putting windows in cells
 
-- **On your screen,** hold **Shift** while you drag a window. The cells light up; drop it on one. On a cell that is taken, the two windows change places.
-- **In Reixa,** click a cell and choose one of the open windows. **Empty** takes its window out.
+- **On your screen,** hold **Shift** while you drag a window. The cells light up; drop it on one. On a cell that is taken, the window settles on top of the one there; no other window moves.
+- **In Reixa,** click a cell and choose one of the open windows. **Empty** takes its window out, the top one first. `(+1)` before a name means one more window is underneath.
 - **To take a window out,** drag it away without the key.
 
 Reixa never moves a window while you hold it, never takes the keyboard from the one you are using, and leaves minimised and
@@ -61,7 +61,7 @@ The icon's menu opens Reixa, pauses it, changes the layout and quits. While Reix
 | Key that shows the cells | Shift, Ctrl, Alt, or none |
 | Appearance | Light, dark, or like Windows |
 | Language | English, Galician, or like Windows |
-| Keyboard shortcuts | Pause (`Ctrl+Alt+P`), next layout (`Ctrl+Alt+L`), next cell (`Ctrl+Alt+N`). Empty turns one off |
+| Keyboard shortcuts | Pause (`Ctrl+Alt+P`), next layout (`Ctrl+Alt+L`), next cell (`Ctrl+Alt+N`). Empty turns one off. Next cell changes places with the window there |
 
 Changes are saved as you make them.
 

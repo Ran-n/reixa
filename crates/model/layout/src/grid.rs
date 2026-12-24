@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.495555
-+ Revised: 	2026/12/23 17:29:40.852790
++ Revised: 	2026/12/24 10:12:32.391739
 */
 
 use serde::{Deserialize, Serialize};
@@ -205,14 +205,22 @@ impl Grid {
         )
     }
 
-    /// Notes which window is in a cell. A window has one place; a cell remembers one window.
-    pub fn remember(&mut self, place: Place) {
-        self.places.retain(|p| p.cell != place.cell && p.window != place.window);
-        self.places.push(place);
+    /// Notes which window is in a cell. A window has one place. A cell remembers the windows stacked in it now
+    /// (`stacked`), the last one on top, and no others.
+    pub fn remember(&mut self, place: Place, stacked: &[isize]) {
+        self.places.retain(|p| p.cell != place.cell || p.window == place.window || stacked.contains(&p.window));
+        match self.places.iter_mut().find(|p| p.window == place.window && p.cell == place.cell) {
+            Some(known) => *known = place,
+            None => {
+                self.forget(place.window);
+                self.places.push(place);
+            }
+        }
     }
 
-    pub fn forget(&mut self, cell: Cell) {
-        self.places.retain(|p| p.cell != cell);
+    /// Forgets the place of a window.
+    pub fn forget(&mut self, window: isize) {
+        self.places.retain(|p| p.window != window);
     }
 }
 

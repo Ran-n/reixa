@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.802838
-+ Revised: 	2026/12/23 17:29:44.333425
++ Revised: 	2026/12/24 10:12:53.232759
 */
 
 use reixa_layout::{Cell, Grid, Layout, Point, Rect, Rule, WhenFull, WindowInfo};
@@ -82,12 +82,13 @@ fn a_moved_window_returns_but_not_while_busy() {
 }
 
 #[test]
-fn dropping_on_a_taken_cell_swaps_and_the_places_follow() {
+fn moving_to_a_taken_cell_swaps_and_the_places_follow() {
     let mut d = Desk::new(&["term"]);
     d.open(1, "term.exe", "web");
     d.open(2, "term.exe", "api");
     d.step();
-    d.drop_at(1, (700, 200), Dropped::ToPin);
+    d.engine.move_to(&mut d.layout, 1, (1, at(0, 1)));
+    d.step();
     assert_eq!((d.cell(1), d.cell(2)), (Some(at(0, 1)), Some(at(0, 0))));
     d.close(1);
     d.close(2);
@@ -153,13 +154,60 @@ fn a_plain_drag_takes_a_window_out_but_a_slip_in_its_cell_does_not() {
 }
 
 #[test]
-fn pinning_on_a_taken_cell_moves_the_other_to_a_free_one() {
+fn dropping_on_a_taken_cell_settles_on_top_and_the_other_stays() {
     let mut d = Desk::new(&["term"]);
     d.open(1, "term.exe", "web");
+    d.open(2, "term.exe", "api");
     d.step();
-    d.open(2, "chrome.exe", "Mail");
+    d.open(3, "chrome.exe", "Mail");
+    d.drop_at(3, (100, 100), Dropped::ToPin);
+    assert_eq!((d.cell(3), d.cell(1), d.engine.top((1, at(0, 0)))), (Some(at(0, 0)), Some(at(0, 0)), Some(3)));
     d.drop_at(2, (100, 100), Dropped::ToPin);
-    assert_eq!((d.cell(2), d.cell(1)), (Some(at(0, 0)), Some(at(0, 1))));
+    assert_eq!((d.cell(2), d.cell(1), d.engine.top((1, at(0, 0)))), (Some(at(0, 0)), Some(at(0, 0)), Some(2)));
+    let cell = Rect::new(0, 0, 500, 500);
+    assert!((1..=3).all(|h| d.window(h).frame == cell), "{:?}", d.open);
+}
+
+#[test]
+fn dropping_on_a_taken_cell_of_a_full_grid_does_not_expand_it() {
+    let mut d = Desk::new(&[]);
+    for (h, at) in [(1, (100, 100)), (2, (700, 100)), (3, (100, 700)), (4, (700, 700)), (5, (100, 100))] {
+        d.open(h, "term.exe", "web");
+        d.drop_at(h, at, Dropped::ToPin);
+    }
+    assert_eq!((d.cell(5), d.cell(1)), (Some(at(0, 0)), Some(at(0, 0))));
+    assert_eq!(d.window(4).frame, Rect::new(500, 500, 1000, 1000));
+    d.drop_at(5, (700, 700), Dropped::Plain);
+    assert_eq!((d.cell(5), d.cell(1)), (None, Some(at(0, 0))), "the one underneath keeps the cell");
+}
+
+#[test]
+fn a_window_moved_to_a_stack_changes_places_with_the_top_one() {
+    let mut d = Desk::new(&[]);
+    for (h, at) in [(1, (700, 100)), (2, (100, 100)), (3, (100, 100))] {
+        d.open(h, "term.exe", "web");
+        d.drop_at(h, at, Dropped::ToPin);
+    }
+    d.engine.move_to(&mut d.layout, 1, (1, at(0, 0)));
+    assert_eq!((d.cell(1), d.cell(2), d.cell(3)), (Some(at(0, 0)), Some(at(0, 0)), Some(at(0, 1))));
+    assert_eq!(d.engine.top((1, at(0, 0))), Some(1));
+}
+
+#[test]
+fn stacked_windows_are_held_again_after_a_restart() {
+    let mut d = Desk::new(&[]);
+    for h in [2, 3, 1] {
+        d.open(h, "term.exe", "web");
+        d.drop_at(h, (100, 100), Dropped::ToPin);
+    }
+    d.window(2).info.title = "api".into();
+    d.step();
+    d.engine = Engine::default();
+    d.step();
+    assert!((1..=3).all(|h| d.cell(h) == Some(at(0, 0))));
+    assert_eq!(d.engine.top((1, at(0, 0))), Some(1));
+    d.close(1);
+    assert_eq!(d.engine.top((1, at(0, 0))), Some(3));
 }
 
 #[test]
@@ -237,7 +285,7 @@ fn a_window_goes_to_the_cell_chosen_for_it() {
     d.engine.put(&mut d.layout, &windows[1], (1, at(0, 0)));
     d.engine.put(&mut d.layout, &windows[0], (1, at(0, 0)));
     d.step();
-    assert_eq!((d.cell(1), d.cell(2)), (Some(at(0, 0)), Some(at(1, 1))));
+    assert_eq!((d.cell(1), d.cell(2)), (Some(at(0, 0)), Some(at(0, 0))));
 }
 
 #[test]

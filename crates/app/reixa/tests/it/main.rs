@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:55:22.402719
-+ Revised: 	2026/12/23 22:16:49.966069
++ Revised: 	2026/12/24 10:12:53.024817
 */
 
 //! Draws the window without showing it. The pictures go to `target/pictures` to be looked at.
@@ -78,7 +78,9 @@ fn desk() -> Snapshot {
     let layouts = ["Work", "Evening"].map(|n| Layout { name: n.into(), ..Layout::default() });
     let mut document = Document { layouts: layouts.into(), ..Document::default() };
     document.layouts[0].grids = vec![left, tall];
-    let seated: Vec<Seated> = seated.collect();
+    let mut seated: Vec<Seated> = seated.collect();
+    // one more underneath, in the cell of "docs"
+    seated.push(Seated { handle: 9, title: "log".into(), ..seated[2].clone() });
     let choices =
         seated.iter().map(|w| Choice { handle: w.handle, label: format!("{} (alacritty)", w.title) }).collect();
     Snapshot { document, monitors, seated, choices, cells, ..Snapshot::default() }
@@ -249,6 +251,8 @@ fn every_state_draws_differently() {
     let chosen = Chosen { grid: 1, from: at(1, 1), to: at(1, 2) };
     s.document.settings.theme = Theme::Light;
     view::draw(&window, &s, chosen);
+    let title = |i| slint::Model::row_data(&window.get_cells(), i).map(|c| c.title.to_string());
+    assert_eq!((title(1), title(2)), (Some("web".into()), Some("(+1) docs".into())));
     let mut seen = vec![picture(&paper, "light")];
     s.document.settings.theme = Theme::Dark;
     view::draw(&window, &s, chosen);

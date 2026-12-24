@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.769509
-+ Revised: 	2026/12/23 17:29:43.872662
++ Revised: 	2026/12/24 10:12:32.512813
 */
 
 use std::collections::BTreeMap;
@@ -25,6 +25,8 @@ pub struct Seat {
     pub by: SeatedBy,
     pub app: String,
     pub title: String,
+    /// Of the windows stacked in a cell, the one with the highest is on top.
+    pub turn: u64,
     pub(crate) last: Rect,
     pub(crate) tries: u8,
 }
@@ -34,8 +36,20 @@ pub struct Seat {
 pub(crate) struct Seats(pub BTreeMap<Handle, Seat>);
 
 impl Seats {
+    /// The window on top in a cell.
     pub fn at(&self, grid: u32, cell: Cell) -> Option<Handle> {
-        self.0.iter().find(|(_, s)| s.grid == grid && s.cell == cell).map(|(h, _)| *h)
+        let here = self.0.iter().filter(|(_, s)| s.grid == grid && s.cell == cell);
+        here.max_by_key(|(_, s)| s.turn).map(|(h, _)| *h)
+    }
+
+    /// Every window in a cell.
+    pub fn stacked(&self, grid: u32, cell: Cell) -> Vec<Handle> {
+        self.0.iter().filter(|(_, s)| s.grid == grid && s.cell == cell).map(|(h, _)| *h).collect()
+    }
+
+    /// The turn that puts a window on top of all others.
+    pub fn next_turn(&self) -> u64 {
+        self.0.values().map(|s| s.turn).max().map_or(0, |t| t + 1)
     }
 
     pub fn is_free(&self, grid: u32, cell: Cell) -> bool {
@@ -72,10 +86,10 @@ impl Seats {
         places.map(|p| p.cell).find(|c| grid.cells().contains(c) && self.is_free(grid.id, *c))
     }
 
-    /// The cell this very window was in before Reixa restarted.
+    /// The cell this very window was in before Reixa restarted, also when it shared it.
     pub fn own_cell(&self, grid: &Grid, handle: Handle, app: &str) -> Option<Cell> {
         let place = grid.places.iter().find(|p| p.window == handle && p.app == app)?;
-        (Self::exists(grid, place.cell) && self.is_free(grid.id, place.cell)).then_some(place.cell)
+        Self::exists(grid, place.cell).then_some(place.cell)
     }
 
     /// Whether a cell still exists after the grid was changed.
@@ -86,10 +100,10 @@ impl Seats {
 
 impl Seat {
     /// Notes in the grid who sits here.
-    pub(crate) fn note_in(&self, grid: &mut Grid, window: Handle) {
+    pub(crate) fn note_in(&self, grid: &mut Grid, window: Handle, stacked: &[Handle]) {
         let place = Place { cell: self.cell, app: self.app.clone(), title: self.title.clone(), window };
         if !grid.places.contains(&place) {
-            grid.remember(place);
+            grid.remember(place, stacked);
         }
     }
 }

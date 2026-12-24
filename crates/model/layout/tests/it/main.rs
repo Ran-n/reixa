@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.634638
-+ Revised: 	2026/12/23 17:29:41.999004
++ Revised: 	2026/12/24 10:12:32.433719
 */
 
 use reixa_layout::{Cell, Columns, Grid, Layout, Place, Point, Rect, Rule, WindowInfo};
@@ -60,7 +60,7 @@ fn resizing_keeps_the_other_side_and_drops_what_no_longer_fits() {
     let mut g = grid();
     g.move_row_line(0, 0.5);
     g.merge(at(0, 2), at(0, 3));
-    g.remember(Place { cell: at(0, 3), app: "a".into(), title: "t".into(), window: 1 });
+    g.remember(Place { cell: at(0, 3), app: "a".into(), title: "t".into(), window: 1 }, &[1]);
     let rows = g.rows.clone();
     g.resize(3, 3);
     assert_eq!((g.rows == rows, g.merged.len(), g.places.len()), (true, 0, 0));
@@ -85,14 +85,20 @@ fn rules_match_every_part_they_fill_in() {
 }
 
 #[test]
-fn a_window_has_one_place_and_a_cell_one_window() {
+fn a_window_has_one_place_and_a_cell_only_the_windows_stacked_in_it() {
     let mut g = grid();
     let place = |cell, window| Place { cell, app: "a".into(), title: "New tab".into(), window };
-    g.remember(place(at(0, 0), 1));
-    g.remember(place(at(0, 1), 1));
-    g.remember(place(at(1, 1), 3));
-    g.remember(place(at(0, 1), 2));
+    g.remember(place(at(0, 0), 1), &[1]);
+    g.remember(place(at(0, 1), 1), &[1]);
+    g.remember(place(at(1, 1), 3), &[3]);
+    g.remember(place(at(0, 1), 2), &[2]);
     assert_eq!(g.places, vec![place(at(1, 1), 3), place(at(0, 1), 2)]);
+    g.remember(place(at(1, 1), 4), &[3, 4]);
+    g.remember(Place { title: "Mail".into(), ..place(at(1, 1), 3) }, &[3, 4]);
+    let windows = |g: &Grid| g.places.iter().map(|p| p.window).collect::<Vec<_>>();
+    assert_eq!(windows(&g), [3, 2, 4], "a new title doesn't change which one is on top");
+    g.forget(3);
+    assert_eq!(windows(&g), [2, 4]);
 }
 
 #[test]

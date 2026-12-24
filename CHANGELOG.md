@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:15.000557
-+ Revised: 	2026/12/24 01:23:32.615689
++ Revised: 	2026/12/24 10:12:32.175238
 -->
 
 # Changelog
@@ -13,6 +13,9 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Changed what a drop on a taken cell does: the window settles on top of the one there, which stays in the cell. No window
+  moves to another cell and a full grid no longer grows a column for it. Reixa's picture shows the top window and how many
+  are underneath, and stacked windows are held again after a restart.
 - Changed the checks to run on the PC before each push; GitHub runs them only for pull requests and by hand.
 
 ### Fixed
