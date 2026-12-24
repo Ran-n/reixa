@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:15.000557
-+ Revised: 	2026/12/24 18:42:01.160697
++ Revised: 	2026/12/24 19:21:13.639970
 -->
 
 # Changelog
@@ -10,6 +10,8 @@ All notable changes to Reixa. The format is [Keep a Changelog](https://keepachan
 follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.4.0] - 2026-12-24
 
 ### Changed
 
@@ -21,6 +23,7 @@ follow [Semantic Versioning](https://semver.org/).
 - Fixed an all-users copy replacing only its program when it updates: it now runs the installer, as a copy for one user does,
   so the shortcuts and the uninstaller are renewed too.
 - Fixed Reixa staying closed after a no to the administrator prompt of an update: it opens again and says why.
+- Fixed the uninstaller leaving behind the installer an all-users update had run, when Windows had not restarted since.
 
 ## [0.3.0] - 2026-12-24
 

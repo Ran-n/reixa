@@ -1,7 +1,7 @@
 <#
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 09:12:32.150000
-+ Revised: 	2026/12/24 18:21:19.092168
++ Revised: 	2026/12/24 19:21:13.580368
 #>
 
 # Tests the Windows setup silently: refuses to run while Reixa is installed on this account, then installs,
@@ -303,6 +303,7 @@ try {
 
     # What an interrupted update leaves beside the program goes with the uninstall too.
     foreach ($suffix in '.old', '.new', '.probe') { Set-Content -Path "$exePath$suffix" -Value 'left by an update' }
+    Set-Content -Path (Join-Path $installDir 'reixa-update-setup-9.9.9.exe') -Value 'left by an all-users update'
     # The logon entry of a portable copy elsewhere is not this installation's to remove.
     Set-ItemProperty -Path $RunKey -Name $DisplayName -Value '"C:\elsewhere\reixa.exe" --minimized'
     Test-Uninstall

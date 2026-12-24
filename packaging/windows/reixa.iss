@@ -1,7 +1,7 @@
 ﻿; ------------------------------------------------------------------------------
 ;+ Authors: 	Ran# <ran.hash@proton.me>
 ;+ Created: 	2026/12/02 09:11:29.644537
-;+ Revised: 	2026/12/24 18:21:19.012674
+;+ Revised: 	2026/12/24 19:21:13.438634
 ; ------------------------------------------------------------------------------
 
 ; Reixa installer: for all users, into Program Files with administrator rights. The dialog, or /CURRENTUSER,
@@ -101,6 +101,9 @@ Filename: "{app}\reixa.exe"; Description: "{cm:LaunchProgram,Reixa}"; Flags: now
 Type: files; Name: "{app}\reixa.exe.old"
 Type: files; Name: "{app}\reixa.exe.new"
 Type: files; Name: "{app}\reixa.exe.probe"
+; The setup an all-users update ran, copied here by the administrator's run
+; (crates/model/update/src/install/helper/launching.rs); Windows removes it only at its next restart.
+Type: files; Name: "{app}\reixa-update-setup-*.exe"
 
 ; Uninstalling removes only what was installed, and this copy's start-at-logon entry (see [Code]). Settings and logs stay in the user's data folder,
 ; %APPDATA%\Breren\reixa, which the uninstaller never touches.
