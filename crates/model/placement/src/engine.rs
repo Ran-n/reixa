@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.703120
-+ Revised: 	2026/12/24 17:35:34.248962
++ Revised: 	2026/12/24 17:44:25.449355
 */
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -67,11 +67,18 @@ impl Engine {
         self.seat(layout, w, (grid, cell, SeatedBy::Hand));
     }
 
-    /// Gives a window the cell the user chose for it; the one on top there takes its old cell. When it had none, that
-    /// one goes to a free cell of the grid, and without any it stays, underneath. The grid never grows for it.
-    pub fn swap(&mut self, layout: &mut Layout, w: &Open, target: (u32, Cell)) {
+    /// Gives a window the cell the user chose for it; `other`, a window there, takes its old cell. When it had none, or
+    /// one on a missing monitor, `other` goes to a free cell of the grid, and without any it stays, underneath. The
+    /// grid never grows for it.
+    pub fn swap(
+        &mut self,
+        layout: &mut Layout,
+        monitors: &[Monitor],
+        (w, other, target): (&Open, Option<Handle>, (u32, Cell)),
+    ) {
         let own = self.seats.0.get(&w.handle).map(|s| ((s.grid, s.cell), s.extra));
-        let other = self.top(target).filter(|o| *o != w.handle);
+        let own = own.filter(|(c, _)| layout.grid(c.0).is_some_and(|g| area_of(g, monitors).is_some()));
+        let other = other.filter(|o| *o != w.handle);
         self.put(layout, w, target);
         if own.is_some_and(|(cell, _)| cell == target) {
             return;
@@ -231,7 +238,7 @@ impl Engine {
     ) -> Vec<(&'a Open, SeatedBy)> {
         let Some(grid) = layout.grid(id) else { return Vec::new() };
         let Some(area) = area_of(grid, monitors) else { return Vec::new() };
-        let mut new: Vec<_> = open.iter().filter_map(|w| Some((w, self.joins(grid, w)?))).collect();
+        let mut new: Vec<_> = open.iter().filter_map(|w| Some((w, self.joins(layout, grid, w)?))).collect();
         new.sort_by_key(|(w, _)| {
             let returning = self.seats.old_cell(grid, &w.info.app, &w.info.title).is_some();
             let stacked = grid.places.iter().position(|p| p.window == w.handle).unwrap_or(usize::MAX);
@@ -241,8 +248,13 @@ impl Engine {
     }
 
     /// Why a window joins a grid by itself: a rule, or it was in it when Reixa stopped.
-    fn joins(&self, grid: &Grid, w: &Open) -> Option<SeatedBy> {
+    fn joins(&self, layout: &Layout, grid: &Grid, w: &Open) -> Option<SeatedBy> {
         if self.seats.0.contains_key(&w.handle) || self.released.contains(&w.handle) {
+            return None;
+        }
+        // a rule doesn't take it from the grid the user put it in
+        let mut others = layout.grids.iter().filter(|g| g.id != grid.id);
+        if others.any(|g| self.seats.own_cell(g, w.handle, &w.info.app).is_some()) {
             return None;
         }
         if grid.rules.iter().any(|r| r.matches(&w.info)) {

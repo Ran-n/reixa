@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:15.000557
-+ Revised: 	2026/12/24 17:35:33.780907
++ Revised: 	2026/12/24 17:44:25.169765
 -->
 
 # Changelog
@@ -13,9 +13,13 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- Added a way to swap windows: with Ctrl held as well as the drag key (Shift when the drag key is Ctrl), a window dropped
-  on a taken cell changes places with the top one there, and the cells light up orange instead of blue. A window that had
-  no cell sends that one to a free cell; in a full grid it stays underneath. Ctrl does the same in Reixa's picture.
+- Added a way to swap windows: with Ctrl held as well as the drag key (Shift when the drag key is Ctrl or Alt), a window dropped
+  on a taken cell changes places with the one in front there, and the cells light up orange instead of blue. A window that had
+  no cell sends that one to a free cell; in a full grid it stays underneath. The same key swaps in Reixa's picture.
+
+### Fixed
+
+- Fixed a rule taking back, after a restart, an undo or a change of layout, a window that had been put in another grid.
 
 ## [0.2.1] - 2026-12-24
 

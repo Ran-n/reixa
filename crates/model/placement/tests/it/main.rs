@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.802838
-+ Revised: 	2026/12/24 17:35:34.435990
++ Revised: 	2026/12/24 17:44:25.552651
 */
 
 use reixa_layout::{Cell, Grid, Layout, Point, Rect, Rule, WhenFull, WindowInfo};
@@ -52,8 +52,12 @@ impl Desk {
         self.step();
     }
     fn swap(&mut self, h: Handle, (row, col): (usize, usize)) {
+        let target = (1, at(row, col));
+        self.swap_with(h, self.engine.top(target), target);
+    }
+    fn swap_with(&mut self, h: Handle, other: Option<Handle>, target: (u32, Cell)) {
         let w = self.window(h).clone();
-        self.engine.swap(&mut self.layout, &w, (1, at(row, col)));
+        self.engine.swap(&mut self.layout, &self.monitors, (&w, other, target));
         self.step();
     }
     fn cell(&self, h: Handle) -> Option<Cell> {
@@ -228,12 +232,32 @@ fn swapping_in_a_new_window_uses_a_free_cell_and_never_grows_the_grid() {
 }
 
 #[test]
-fn swapping_between_grids_changes_both() {
+fn swapping_takes_the_window_in_front_and_skips_a_missing_monitor() {
     let mut d = Desk::new(&[]);
     d.layout.grids.push(Grid::new(2, "Web", "right", (1, 1)));
-    d.monitors.push(Monitor { name: "right".into(), area: Rect::new(1000, 0, 2000, 1000) });
-    for (h, at) in [(1, (100, 100)), (2, (1500, 500))] {
+    let right = Monitor { name: "right".into(), area: Rect::new(1000, 0, 2000, 1000) };
+    d.monitors.push(right);
+    for (h, at) in [(1, (100, 100)), (2, (100, 100)), (3, (700, 100)), (4, (1500, 500))] {
         d.open(h, "term.exe", "web");
+        d.drop_at(h, at, Dropped::ToPin);
+    }
+    d.swap_with(3, Some(1), (1, at(0, 0)));
+    assert_eq!(d.engine.stack((1, at(0, 0))), [3, 2], "1 was brought forward");
+    assert_eq!(d.cell(1), Some(at(0, 1)));
+    d.monitors.pop();
+    d.swap(4, (0, 1));
+    let seat = &d.engine.seats()[&1];
+    assert_eq!((seat.grid, seat.cell), (1, at(1, 0)), "a free cell, not the one on the missing monitor");
+}
+
+#[test]
+fn swapping_between_grids_changes_both() {
+    // a rule of the first grid doesn't take its window back
+    let mut d = Desk::new(&["term"]);
+    d.layout.grids.push(Grid::new(2, "Web", "right", (1, 1)));
+    d.monitors.push(Monitor { name: "right".into(), area: Rect::new(1000, 0, 2000, 1000) });
+    for (h, app, at) in [(1, "term.exe", (100, 100)), (2, "chrome.exe", (1500, 500))] {
+        d.open(h, app, "web");
         d.drop_at(h, at, Dropped::ToPin);
     }
     d.swap(2, (0, 0));

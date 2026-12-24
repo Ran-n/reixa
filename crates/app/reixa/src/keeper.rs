@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:55:20.823092
-+ Revised: 	2026/12/24 17:35:34.054924
++ Revised: 	2026/12/24 17:44:25.393853
 */
 
 //! The thread that owns the saved document and keeps the windows in place. Everything else asks it.
@@ -222,7 +222,7 @@ impl Work {
             Order::Fill(target, window) => self.fill(target, window),
             Order::Swap(target, window) => {
                 if let Some(w) = open_window(window) {
-                    self.swap(target, &w);
+                    self.swap(target, &w, self.engine.top(target));
                 }
             }
             Order::Quit => {}
@@ -279,15 +279,23 @@ impl Work {
         let Some(layout) = self.now.document.layout_mut() else { return };
         let how = if drag.landing == Landing::Plain { Dropped::Plain } else { Dropped::ToPin };
         match self.engine.cell_at(layout, &monitors, at) {
-            Some(target) if drag.landing == Landing::Swap => self.swap(target, &w),
+            Some(target) if drag.landing == Landing::Swap => self.swap(target, &w, self.in_front(target, w.handle)),
             _ => self.engine.dropped(layout, &monitors, (&w, at, how)),
         }
     }
 
-    fn swap(&mut self, target: (u32, Cell), w: &Open) {
-        let there = self.engine.top(target);
+    /// The window the user sees in a cell, apart from the one just dropped there. It need not be the last one put in
+    /// it: any window can be brought forward or minimised.
+    fn in_front(&self, target: (u32, Cell), dropped: Handle) -> Option<Handle> {
+        let stack = self.engine.stack(target);
+        let mut front_to_back = windows::open().into_iter().filter(|w| !w.busy && w.handle != dropped);
+        front_to_back.find(|w| stack.contains(&w.handle)).map(|w| w.handle).or_else(|| self.engine.top(target))
+    }
+
+    fn swap(&mut self, target: (u32, Cell), w: &Open, there: Option<Handle>) {
+        let monitors = areas(&self.now.monitors);
         let Some(layout) = self.now.document.layout_mut() else { return };
-        self.engine.swap(layout, w, target);
+        self.engine.swap(layout, &monitors, (w, there, target));
         self.show_stack(target);
         let went = there.and_then(|t| self.engine.seats().get(&t)).map(|s| (s.grid, s.cell));
         if let Some(went) = went.filter(|c| *c != target) {

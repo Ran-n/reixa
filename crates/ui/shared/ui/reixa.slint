@@ -137,7 +137,7 @@ export component ReixaWindow inherits Window {
                         aspect: root.aspect;
                         add-grid(m) => { root.add-grid(m); }
                         choose(g, r, c, s) => { root.choose(g, r, c, s); }
-                        swaps-with-shift: root.settings.drag-key == 1;
+                        swaps-with-shift: root.settings.drag-key == 1 || root.settings.drag-key == 2;
                         carry(h, x, y, s) => { root.carry(h, x, y, s); }
                         choices: root.choice-labels;
                         fill(g, r, c, i) => { root.choose(g, r, c, false); root.fill-cell(i > 0 ? root.choice-handles[i - 1] : ""); }
@@ -147,7 +147,7 @@ export component ReixaWindow inherits Window {
                 }
                 if !root.in-settings: HorizontalLayout {
                     padding: 14px;
-                    Note { text: root.message != "" ? root.message : root.paused ? @tr("Paused: windows move freely.") : root.settings.drag-key == 3 ? @tr("Click a cell to choose its window. Or, on your screen, drag a window over a grid: its cells light up, and the window takes the one you drop it on. Hold Ctrl as well to swap it with the one there.") : @tr("Click a cell to choose its window. Or, on your screen, hold {} while you drag a window over a grid, and drop it on a cell. Hold {} as well to swap it with the one there.", root.settings.drag-key == 0 ? "Shift" : root.settings.drag-key == 1 ? "Ctrl" : "Alt", root.settings.drag-key == 1 ? "Shift" : "Ctrl"); }
+                    Note { text: root.message != "" ? root.message : root.paused ? @tr("Paused: windows move freely.") : root.settings.drag-key == 3 ? @tr("Click a cell to choose its window. Or, on your screen, drag a window over a grid: its cells light up, and the window takes the one you drop it on. Hold Ctrl as well to swap it with the one there.") : @tr("Click a cell to choose its window. Or, on your screen, hold {} while you drag a window over a grid, and drop it on a cell. Hold {} as well to swap it with the one there.", root.settings.drag-key == 0 ? "Shift" : root.settings.drag-key == 1 ? "Ctrl" : "Alt", root.settings.drag-key == 0 ? "Ctrl" : "Shift"); }
                 }
             }
             if root.right-panel && !root.in-settings: Rectangle {

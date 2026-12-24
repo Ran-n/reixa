@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.905742
-+ Revised: 	2026/12/24 17:35:34.508366
++ Revised: 	2026/12/24 17:44:25.675849
 */
 
 //! Drags of other programs' windows, and the global shortcuts, told as they happen.
@@ -50,12 +50,13 @@ pub enum HeldKey {
 }
 
 impl HeldKey {
-    /// The key that, held as well, makes the window change places with the one in the cell.
+    /// The key that, held as well, makes the window change places with the one in the cell. Not Ctrl for Alt: AltGr
+    /// counts as both.
     #[must_use]
     pub const fn to_swap(self) -> Self {
         match self {
-            Self::Ctrl => Self::Shift,
-            Self::Shift | Self::Alt | Self::None => Self::Ctrl,
+            Self::Ctrl | Self::Alt => Self::Shift,
+            Self::Shift | Self::None => Self::Ctrl,
         }
     }
 

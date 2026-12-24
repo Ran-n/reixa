@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:14.127604
-+ Revised: 	2026/12/24 17:35:34.622646
++ Revised: 	2026/12/24 17:44:25.852313
 */
 
 #![cfg(windows)]
@@ -67,7 +67,7 @@ fn a_second_key_asks_to_change_places() {
     use reixa_windows::events::{HeldKey, Landing};
     let landing = |key: HeldKey, held: &[HeldKey]| key.landing(|k| k == HeldKey::None || held.contains(&k));
     for (key, second) in
-        [(HeldKey::Shift, HeldKey::Ctrl), (HeldKey::Ctrl, HeldKey::Shift), (HeldKey::Alt, HeldKey::Ctrl)]
+        [(HeldKey::Shift, HeldKey::Ctrl), (HeldKey::Ctrl, HeldKey::Shift), (HeldKey::Alt, HeldKey::Shift)]
     {
         assert_eq!(landing(key, &[]), Landing::Plain);
         assert_eq!(landing(key, &[second]), Landing::Plain, "the second key alone");
