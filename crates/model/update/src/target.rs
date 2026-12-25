@@ -1,12 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/09 17:10:26.110701
-+ Revised: 	2026/12/23 21:48:05.202487
++ Revised: 	2026/12/25 16:57:41.585282
 */
 
 //! Which build this is, and the one definition of every release file's name.
 //!
-//! Reixa has never shipped, so no older copy asks for a different name: there is no bridge
+//! Every release has used these names, so no older copy asks for a different one: there is no bridge
 //! name, and every release file is named after [`APP`] alone.
 
 use semver::Version;

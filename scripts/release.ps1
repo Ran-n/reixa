@@ -1,7 +1,7 @@
 <#
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 09:12:32.621895
-+ Revised: 	2026/12/23 23:11:55.538205
++ Revised: 	2026/12/25 16:57:42.054620
 #>
 
 # The maintainer's half of a release, run after the release workflow (.github/workflows/release.yml)
@@ -204,6 +204,8 @@ Invoke-Change -Description 'cargo build --release -p reixa-sign' -Action {
     if ($LASTEXITCODE -ne 0) { throw 'reixa-sign didn''t build' }
 }
 Invoke-Change -Description "bash -c `"$signCommand`"" -Action {
+    # a run that failed after step 6 left its signatures in the draft, and reixa-sign never writes over one
+    $sigPaths | Where-Object { Test-Path -LiteralPath $_ } | Remove-Item -ErrorAction Stop
     # pipefail: a failed decrypt fails the step instead of signing with an empty key
     & $GitBash -c "set -o pipefail; $signCommand"
     if ($LASTEXITCODE -ne 0) {

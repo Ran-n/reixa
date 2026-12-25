@@ -1,7 +1,7 @@
 ﻿; ------------------------------------------------------------------------------
 ;+ Authors: 	Ran# <ran.hash@proton.me>
 ;+ Created: 	2026/12/02 09:11:29.644537
-;+ Revised: 	2026/12/25 03:53:37.597664
+;+ Revised: 	2026/12/25 16:57:41.971339
 ; ------------------------------------------------------------------------------
 
 ; Reixa installer: for all users, into Program Files with administrator rights. The dialog, or /CURRENTUSER,
@@ -238,17 +238,28 @@ begin
   end;
 end;
 
+// Asks this person's running copy to quit, and says whether there was one: the program's exit code is 0 only then.
+function AskToQuit(const ProgramPath: String): Boolean;
+var
+  Code: Integer;
+begin
+  Result := ExecAsOriginalUser(ProgramPath, '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0);
+end;
+
 // A running copy is asked to quit, but a copy closing to update is waited for:
 // it ends on its own and keeps its last settings. Past the wait, Setup stops before changing anything.
-// In a plain install over a running copy, that copy is asked to quit: closing its window would only hide it.
+// In a plain install over a running copy, that copy is asked to quit: closing its window would only hide it. The person who
+// started Setup asks, not the administrator whose password the prompt may have been given: Windows lets another account
+// neither ask nor, perhaps, see the running mark, so for such an administrator a program file in use counts as well.
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
-  Seconds, Waited, Code: Integer;
-  Folder, Name: String;
+  Seconds, Waited, Asked: Integer;
+  Folder, Name, ProgramPath: String;
 begin
   Result := '';
   Folder := ExpandConstant('{app}');
   Name := RunningName(Folder);
+  ProgramPath := ExpandConstant('{app}\reixa.exe');
   Seconds := StrToIntDef(SwitchValue('WAITQUIT'), 0);
   Waited := 0;
   while (Waited < Seconds * 4) and RunningAnywhere(Folder) do
@@ -256,16 +267,26 @@ begin
     Sleep(250);
     Waited := Waited + 1;
   end;
-  if (Seconds = 0) and CheckForMutexes(Name)
-    and Exec(ExpandConstant('{app}\reixa.exe'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code) then
+  Asked := 0;
+  if (Seconds = 0) and (CheckForMutexes(Name) or (not IsSessionUser() and not IsProgramFree(ProgramPath))) then
   begin
-    while (Waited < 45 * 4) and CheckForMutexes(Name) do
+    // Asked again each second, which also tells when it has ended.
+    while (Asked < 45) and AskToQuit(ProgramPath) do
+    begin
+      Sleep(1000);
+      Asked := Asked + 1;
+    end;
+    // The mark can last a moment longer than the answer.
+    Waited := 0;
+    while (Waited < 5 * 4) and CheckForMutexes(Name) do
     begin
       Sleep(250);
       Waited := Waited + 1;
     end;
   end;
-  if OnlyElsewhere(Folder) then
+  if Asked >= 45 then
+    Result := CustomMessage('NotClosed')
+  else if OnlyElsewhere(Folder) then
     Result := CustomMessage('Elsewhere')
   else if (Seconds > 0) and CheckForMutexes(Name) then
     Result := 'The running copy did not close within ' + IntToStr(Seconds) + ' seconds.'
@@ -275,7 +296,7 @@ begin
     Exit;
   // Past this Setup tries all the same: another program may be reading the file, and most let it be replaced.
   Waited := 0;
-  while (Waited < 10 * 4) and not IsProgramFree(ExpandConstant('{app}\reixa.exe')) do
+  while (Waited < 10 * 4) and not IsProgramFree(ProgramPath) do
   begin
     Sleep(250);
     Waited := Waited + 1;

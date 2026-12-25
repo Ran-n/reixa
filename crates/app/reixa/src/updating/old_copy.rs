@@ -1,17 +1,19 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 19:40:53.081128
-+ Revised: 	2026/12/23 21:47:55.404170
++ Revised: 	2026/12/25 16:57:41.272851
 */
 
 //! The all-users copy a per-user copy can leave behind: an all-users install (Program Files) and a
 //! per-user install both record Reixa, and the all-users record names another folder. Only a per-user
-//! installed copy offers its removal; a portable copy and the all-users copy itself never do.
+//! installed copy offers its removal, and only of an older version: one as new or newer was put there on
+//! purpose, for everybody. A portable copy and the all-users copy itself never offer it.
 
 use std::path::{Path, PathBuf};
 
 use reixa_ui_update::OldCopy;
 use reixa_update::InstallRecord;
+use semver::Version;
 
 use super::record::WindowsRecord;
 
@@ -23,8 +25,19 @@ const UNINSTALLER: &str = "unins000.exe";
 pub fn find(program: &Path) -> Option<OldCopy> {
     let folder = program.parent()?;
     let per_user = installed_folder(&WindowsRecord::per_user());
-    let all_users = installed_folder(&WindowsRecord::all_users());
-    offer_for(folder, per_user.as_deref(), all_users.as_deref())
+    let all_users = WindowsRecord::all_users();
+    let location = installed_folder(&all_users);
+    offer_for(folder, per_user.as_deref(), location.as_deref())
+        .filter(|_| is_older(&all_users, env!("CARGO_PKG_VERSION")))
+}
+
+/// Whether the record is of a version before `running`. One that doesn't say counts as no: removing it would take it from everybody.
+fn is_older(record: &dyn InstallRecord, running: &str) -> bool {
+    let recorded = record.version().inspect_err(|error| {
+        log::warn!(target: LOG, "the all-users copy's version couldn't be read: {error}");
+    });
+    let recorded = recorded.ok().flatten().and_then(|version| Version::parse(&version).ok());
+    recorded.zip(Version::parse(running).ok()).is_some_and(|(recorded, running)| recorded < running)
 }
 
 /// The decision, from the folders the records name. `None` unless this program is the per-user
@@ -102,6 +115,29 @@ mod tests {
         let local = installed_copy(&root.path().join("local"));
         let programs = installed_copy(&root.path().join("programs"));
         assert_eq!(offer_for(&local, Some(&local), Some(&programs)), None);
+    }
+
+    #[test]
+    fn only_an_older_all_users_copy_is_offered() {
+        struct Recorded(Result<Option<String>, String>);
+        impl InstallRecord for Recorded {
+            fn installed_folder(&self) -> Result<Option<PathBuf>, String> {
+                Ok(None)
+            }
+            fn version(&self) -> Result<Option<String>, String> {
+                self.0.clone()
+            }
+            fn write(&self, _: &reixa_update::RecordValues) -> Result<(), String> {
+                Ok(())
+            }
+        }
+        let older = |version: &str| is_older(&Recorded(Ok(Some(version.to_owned()))), "0.10.0");
+        assert!(older("0.9.0"), "compared as versions, not as text");
+        assert!(!older("0.10.0"));
+        assert!(!older("0.11.0"));
+        assert!(!older("unknown"));
+        assert!(!is_older(&Recorded(Ok(None)), "0.10.0"));
+        assert!(!is_older(&Recorded(Err("denied".to_owned())), "0.10.0"));
     }
 
     #[test]

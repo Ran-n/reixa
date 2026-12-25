@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:15.000557
-+ Revised: 	2026/12/25 03:53:37.267183
++ Revised: 	2026/12/25 16:57:41.085868
 -->
 
 # Changelog
@@ -14,7 +14,8 @@ follow [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - Fixed the installer closing, by force, any other program that had Reixa's file open at that moment, such as an antivirus or a
-  backup. It asks Reixa to quit, and stops with nothing changed if it doesn't.
+  backup. It asks Reixa to quit, also when another account's administrator installs it, and stops with nothing changed if it doesn't.
+- Fixed Reixa offering to remove an all-users copy as old when it was as new as the user's own, or newer.
 
 ## [0.4.1] - 2026-12-25
 
