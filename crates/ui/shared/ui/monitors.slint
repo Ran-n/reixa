@@ -1,5 +1,5 @@
 import { Look } from "theme.slint";
-import { Focus, Heading, Note } from "parts.slint";
+import { ClickArea, ClickKeys, Heading, Note } from "parts.slint";
 
 // x, y, w and h are shares of the desktop.
 export struct MonitorChoice { name: string, label: string, number: int, shown: bool, x: float, y: float, w: float, h: float }
@@ -36,15 +36,10 @@ export component MonitorMap inherits VerticalLayout {
                 accessible-checkable: true;
                 accessible-checked: m.shown;
                 accessible-action-default => { root.show(m.name, !m.shown); }
-                focus := FocusScope {
-                    key-pressed(e) => {
-                        if e.text == " " || e.text == Key.Return { root.show(m.name, !m.shown); return EventResult.accept; }
-                        return EventResult.reject;
-                    }
-                }
-                area := TouchArea {
+                focus := ClickKeys { pressed => { root.show(m.name, !m.shown); } }
+                area := ClickArea {
                     mouse-cursor: pointer;
-                    clicked => { Focus.away(); root.show(m.name, !m.shown); }
+                    clicked => { root.show(m.name, !m.shown); }
                     changed has-hover => { if self.has-hover { root.over = i; } else if root.over == i { root.over = -1; } }
                 }
                 Text {

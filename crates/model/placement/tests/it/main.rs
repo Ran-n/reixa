@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.802838
-+ Revised: 	2026/12/24 17:44:25.552651
++ Revised: 	2026/12/25 16:57:41.551992
 */
 
 use reixa_layout::{Cell, Grid, Layout, Point, Rect, Rule, WhenFull, WindowInfo};
@@ -312,6 +312,16 @@ fn a_released_window_stays_out_while_it_is_open() {
     d.engine.release(&mut d.layout, 1);
     d.step();
     assert_eq!((d.cell(1), d.layout.grids[0].places.len()), (None, 0));
+    // on another virtual desktop for a while
+    let away = std::mem::take(&mut d.open);
+    d.engine.forget_closed(|h| h == 1);
+    d.step();
+    d.open = away;
+    d.step();
+    assert_eq!(d.cell(1), None);
+    d.engine.forget_closed(|_| false);
+    d.step();
+    assert_eq!(d.cell(1), Some(at(0, 0)), "a new window with the same number");
 }
 
 #[test]
@@ -398,6 +408,8 @@ fn a_window_that_refuses_its_size_is_not_pushed_for_ever() {
     d.open(1, "term.exe", "web");
     let asked = (0..20).filter(|_| !d.engine.step(&mut d.layout, &d.monitors, &d.open).is_empty()).count();
     assert_eq!(asked, 6);
+    d.layout.grids[0].move_col_line(0, 0.7);
+    assert_eq!(d.step(), 1, "a cell that changes is worth another try");
 }
 
 #[test]

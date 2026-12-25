@@ -7,6 +7,21 @@ export global Focus {
     public function away() { self.times += 1; }
 }
 
+// Lets Tab reach something that is clicked, and Enter or Space do what the click does.
+export component ClickKeys inherits FocusScope {
+    // whether Shift was held
+    callback pressed(bool);
+    key-pressed(e) => {
+        if e.text == Key.Return || e.text == " " { root.pressed(e.modifiers.shift); return EventResult.accept; }
+        return EventResult.reject;
+    }
+}
+
+// What is pressed with the pointer: the box being edited lets go, and saves, before the click does its work.
+export component ClickArea inherits TouchArea {
+    pointer-event(e) => { if e.kind == PointerEventKind.down { Focus.away(); } }
+}
+
 // A box that saves on Enter or when it is left, and goes back on Escape.
 export component NameBox inherits LineEdit {
     in property <string> value;
@@ -63,10 +78,14 @@ export component IconButton inherits Rectangle {
     border-radius: 6px;
     background: area.has-hover && root.enabled ? Look.hover : transparent;
     opacity: root.enabled ? 1 : 0.35;
+    border-width: keys.has-focus ? 2px : 0px;
+    border-color: Look.accent;
     accessible-role: button;
     accessible-label: root.label;
-    accessible-action-default => { root.clicked(); }
-    area := TouchArea { enabled: root.enabled; clicked => { Focus.away(); root.clicked(); } }
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    keys := ClickKeys { enabled: root.enabled; pressed => { root.clicked(); } }
+    area := ClickArea { enabled: root.enabled; clicked => { root.clicked(); } }
     Icon { shape: root.shape; }
 }
 
@@ -78,10 +97,13 @@ export component Row inherits Rectangle {
     height: 36px;
     border-radius: 6px;
     background: root.chosen ? Look.tint : area.has-hover ? Look.hover : transparent;
+    border-width: keys.has-focus ? 2px : 0px;
+    border-color: Look.accent;
     accessible-role: button;
     accessible-label: root.text;
     accessible-action-default => { root.clicked(); }
-    area := TouchArea { clicked => { Focus.away(); root.clicked(); } }
+    keys := ClickKeys { pressed => { root.clicked(); } }
+    area := ClickArea { clicked => { root.clicked(); } }
     HorizontalLayout {
         padding-left: 10px;
         padding-right: 10px;

@@ -1,6 +1,6 @@
-import { Button, ComboBox, LineEdit, ScrollView, SpinBox } from "std-widgets.slint";
+import { Button, ComboBox, ScrollView, SpinBox } from "std-widgets.slint";
 import { Look } from "theme.slint";
-import { Heading, IconButton, NameBox, Note, Row, Shapes } from "parts.slint";
+import { Focus, Heading, IconButton, NameBox, Note, Row, Shapes } from "parts.slint";
 
 export struct RuleView { app: string, title: string, running: string }
 export struct GridView {
@@ -125,8 +125,6 @@ export component Inspector inherits VerticalLayout {
                 Heading { text: @tr("Windows that join by themselves"); }
                 if root.rules.length == 0: Note { text: @tr("None"); }
                 for r[i] in root.rules: Rectangle {
-                    property <RuleView> now: r;
-                    changed now => { app.text = r.app; running.text = r.running; title.text = r.title; }
                     border-width: 1px;
                     border-color: Look.line;
                     border-radius: 6px;
@@ -135,15 +133,16 @@ export component Inspector inherits VerticalLayout {
                         spacing: 4px;
                         VerticalLayout {
                             spacing: 6px;
-                            app := LineEdit { text: r.app; placeholder-text: @tr("Program, such as alacritty"); edited(t) => { root.set-rule(i, { app: t, title: title.text, running: running.text }); } }
-                            running := LineEdit { text: r.running; placeholder-text: @tr("Running inside, such as claude"); edited(t) => { root.set-rule(i, { app: app.text, title: title.text, running: t }); } }
-                            title := LineEdit { text: r.title; placeholder-text: @tr("Words in the title"); edited(t) => { root.set-rule(i, { app: app.text, title: t, running: running.text }); } }
+                            // saved when left, not letter by letter: a rule brings windows in as soon as it is saved
+                            NameBox { value: r.app; placeholder-text: @tr("Program, such as alacritty"); saved(t) => { root.set-rule(i, { app: t, title: r.title, running: r.running }); } }
+                            NameBox { value: r.running; placeholder-text: @tr("Running inside, such as claude"); saved(t) => { root.set-rule(i, { app: r.app, title: r.title, running: t }); } }
+                            NameBox { value: r.title; placeholder-text: @tr("Words in the title"); saved(t) => { root.set-rule(i, { app: r.app, title: t, running: r.running }); } }
                         }
                         IconButton { shape: Shapes.cross; label: @tr("Remove this rule"); clicked => { root.remove-rule(i); } }
                     }
                 }
-                if root.grid.app != "": Button { text: @tr("Always bring {} here", root.grid.app); clicked => { root.add-rule(root.grid.app); } }
-                Button { text: @tr("Add a rule"); clicked => { root.add-rule(""); } }
+                if root.grid.app != "": Button { text: @tr("Always bring {} here", root.grid.app); changed pressed => { if self.pressed { Focus.away(); } } clicked => { root.add-rule(root.grid.app); } }
+                Button { text: @tr("Add a rule"); changed pressed => { if self.pressed { Focus.away(); } } clicked => { root.add-rule(""); } }
             }
         }
     }

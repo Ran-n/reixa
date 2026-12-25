@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:55:22.022152
-+ Revised: 	2026/12/24 10:12:52.981604
++ Revised: 	2026/12/25 16:57:41.317963
 */
 
 //! Turns what the keeper knows into what the window draws.
@@ -71,7 +71,8 @@ pub fn shown(s: &Snapshot) -> Vec<&MonitorInfo> {
 pub fn draw(window: &ReixaWindow, s: &Snapshot, chosen: Chosen) {
     let settings = &s.document.settings;
     window.set_theme(theme_number(settings.theme));
-    window.set_layouts(list(s.document.layouts.iter().map(|l| l.name.as_str().into())));
+    let names = s.document.layouts.iter().map(|l| l.name.as_str().into()).collect();
+    refresh(&window.get_layouts(), names, |m| window.set_layouts(m));
     window.set_active(s.document.active as i32);
     window.set_paused(s.paused);
     window.set_can_undo(s.can_undo);
@@ -97,16 +98,18 @@ fn draw_picture(window: &ReixaWindow, s: &Snapshot, chosen: Chosen) {
         window.set_monitor_labels(list(labels));
     }
     let place = |m: &MonitorInfo| s.monitors.iter().position(|o| o.name == m.name).unwrap_or(0);
-    window.set_monitors(list(shown.iter().map(|m| {
+    let monitors = shown.iter().map(|m| {
         let (x, y, w, h) = frame.share(Rect::new(m.bounds.0, m.bounds.1, m.bounds.2, m.bounds.3));
         let has_grid = layout.grids.iter().any(|g| g.monitor == m.name);
         MonitorView { name: m.name.as_str().into(), label: label(place(m), m), x, y, w, h, has_grid }
-    })));
+    });
+    refresh(&window.get_monitors(), monitors.collect(), |m| window.set_monitors(m));
     let visible = |id: u32| layout.grid(id).is_some_and(|g| shown.iter().any(|m| m.name == g.monitor));
     let cells = s.cells.iter().filter(|c| visible(c.0));
-    window.set_cells(list(cells.map(|c| cell_view(s, frame, (*c, chosen)))));
+    let cells = cells.map(|c| cell_view(s, frame, (*c, chosen))).collect();
+    refresh(&window.get_cells(), cells, |m| window.set_cells(m));
     let lines = layout.grids.iter().filter(|g| visible(g.id)).flat_map(|g| lines(g, s, frame));
-    window.set_lines(list(lines));
+    refresh(&window.get_lines(), lines.collect(), |m| window.set_lines(m));
 }
 
 /// Every monitor where it stands, also the ones the layout leaves alone.
@@ -186,7 +189,7 @@ fn draw_grid(window: &ReixaWindow, s: &Snapshot, chosen: Chosen) {
         monitor: s.monitors.iter().position(|m| m.name == g.monitor).map_or(-1, |i| i as i32),
         has_cell: chosen.from.is_some(),
         choice: choice.map_or(0, |i| i as i32 + 1),
-        can_merge: chosen.span().is_some_and(|s| s.rows * s.cols > 1),
+        can_merge: chosen.span().is_some_and(|s| s.rows * s.cols > 1 && g.holds(&s)),
         app: app.filter(|a| !g.rules.iter().any(|r| same_program(&r.app, a))).unwrap_or_default().into(),
     };
     if window.get_grid() != view {
@@ -200,33 +203,33 @@ fn draw_grid(window: &ReixaWindow, s: &Snapshot, chosen: Chosen) {
             running: r.running.as_str().into(),
         })
         .collect();
-    set_rules(window, rules);
+    refresh(&window.get_rules(), rules, |m| window.set_rules(m));
 }
 
 /// The windows a cell can be given; set only when they change, so an open list stays open.
 fn draw_choices(window: &ReixaWindow, s: &Snapshot) {
     use slint::Model as _;
     let handles: Vec<SharedString> = s.choices.iter().map(|c| slint::format!("{}", c.handle)).collect();
-    let labels: Vec<SharedString> = s.choices.iter().map(|c| c.label.as_str().into()).collect();
+    let titles = s.choices.iter().map(|c| c.label.as_str().into());
+    let labels: Vec<SharedString> = [window.get_empty_label()].into_iter().chain(titles).collect();
     if !window.get_choice_handles().iter().eq(handles.iter().cloned()) {
         window.set_choice_handles(list(handles));
     }
-    if !window.get_choice_labels().iter().skip(1).eq(labels.iter().cloned()) {
-        let empty = window.get_empty_label();
-        window.set_choice_labels(list([empty].into_iter().chain(labels)));
+    if !window.get_choice_labels().iter().eq(labels.iter().cloned()) {
+        window.set_choice_labels(list(labels));
     }
 }
 
-/// Replaces the rules only when they differ, so a box being typed in keeps its cursor.
-fn set_rules(window: &ReixaWindow, new: Vec<RuleView>) {
+/// Changes only the rows that differ, so what the user is typing in, dragging or has reached with Tab stays; `replace`
+/// takes the whole list when its length changes.
+fn refresh<T: Clone + PartialEq + 'static>(model: &ModelRc<T>, new: Vec<T>, replace: impl FnOnce(ModelRc<T>)) {
     use slint::Model as _;
-    let model = window.get_rules();
     if model.row_count() != new.len() {
-        return window.set_rules(list(new));
+        return replace(list(new));
     }
-    for (i, rule) in new.into_iter().enumerate() {
-        if model.row_data(i).as_ref() != Some(&rule) {
-            model.set_row_data(i, rule);
+    for (i, row) in new.into_iter().enumerate() {
+        if model.row_data(i).as_ref() != Some(&row) {
+            model.set_row_data(i, row);
         }
     }
 }

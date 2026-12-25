@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 21:48:17.589976
-+ Revised: 	2026/12/23 21:48:17.589976
++ Revised: 	2026/12/25 16:57:41.655713
 */
 
 //! Every text the Rust side puts on screen, in each interface language. The Slint screens translate their own
@@ -58,7 +58,7 @@ pub const fn not_started(language: Language) -> &'static str {
             "Reixa couldn't start. Start it again; if it keeps failing, write to ran.hash@proton.me and attach the file reixa.log from %APPDATA%\\Breren\\reixa."
         }
         Language::Galician => {
-            "Reixa non puido arrancar. Volve abrila; se segue fallando, escribe a ran.hash@proton.me e achega o ficheiro reixa.log de %APPDATA%\\Breren\\reixa."
+            "Reixa non puido arrancar. Volve abrilo; se segue fallando, escribe a ran.hash@proton.me e achega o ficheiro reixa.log de %APPDATA%\\Breren\\reixa."
         }
     }
 }

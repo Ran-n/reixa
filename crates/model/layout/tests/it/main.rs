@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.634638
-+ Revised: 	2026/12/24 10:12:32.433719
++ Revised: 	2026/12/25 16:57:41.459219
 */
 
 use reixa_layout::{Cell, Columns, Grid, Layout, Place, Point, Rect, Rule, WindowInfo};
@@ -41,6 +41,8 @@ fn merging_takes_in_the_merged_cells_it_touches() {
     assert_eq!(g.rect(at(0, 0), LEFT, Columns::Normal), Rect::new(-2560, 0, -1280, 933));
     g.split(at(1, 1));
     assert_eq!(g.cells().len(), 12);
+    g.merge(at(0, 3), at(0, 4));
+    assert!(g.merged.is_empty(), "the added column isn't the grid's own");
 }
 
 #[test]

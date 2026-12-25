@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 21:47:54.904793
-+ Revised: 	2026/12/24 23:35:34.198774
++ Revised: 	2026/12/25 16:57:41.234588
 */
 
 //! One run of the app: the start, the tray and the window, and the clean end. Reixa lives in the tray; its
@@ -26,7 +26,8 @@ use reixa_windows::instance::{self, Instance, Request, Show};
 use slint::ComponentHandle as _;
 
 use crate::actions::{self, Desk};
-use crate::keeper::{Holding, Keeper, Snapshot, Undo};
+use crate::history::Undo;
+use crate::keeper::{Holding, Keeper, Snapshot};
 use crate::places::{Copy, Places};
 use crate::view::{self, Chosen};
 use crate::{about, language, licence, updating};
@@ -52,8 +53,8 @@ struct Screen {
     answer: RefCell<licence::Answer>,
     /// The daily check.
     checks: Option<Background>,
-    /// The name of the logon entry.
-    entry: &'static str,
+    /// The name of the logon entry; a trial copy has none.
+    entry: Option<&'static str>,
     /// The settings last put in force.
     applied: RefCell<Option<Settings>>,
 }
@@ -162,7 +163,7 @@ fn build(places: &Places, document: Document) -> Result<Screen, Box<dyn Error>> 
         client,
         answer,
         checks: None,
-        entry: places.entry(),
+        entry: (places.copy == Copy::Real).then(|| places.entry()),
         applied: RefCell::default(),
     })
 }
@@ -241,11 +242,12 @@ fn bring_up(window: &slint::Weak<ReixaWindow>) {
 fn draw(s: Snapshot) {
     SCREEN.with_borrow(|screen| {
         let Some(screen) = screen else { return };
+        // the language first: what is drawn is worded in it
+        screen.apply(&s.document.settings);
         view::draw(&screen.window, &s, *screen.desk.chosen.borrow());
         screen.tray.set_layouts(view::list(s.document.layouts.iter().map(|l| l.name.as_str().into())));
         screen.tray.set_active(s.document.active as i32);
         screen.tray.set_paused(s.paused);
-        screen.apply(&s.document.settings);
         *screen.desk.now.borrow_mut() = s;
     });
 }
@@ -281,12 +283,13 @@ impl Screen {
     /// Brings the logon entry in line with the setting, also when the program was moved.
     #[expect(clippy::fn_params_excessive_bools, reason = "the setting itself")]
     fn start_with_windows(&self, on: bool) {
+        let Some(entry) = self.entry else { return };
         let command = std::env::current_exe().ok().map(|exe| format!("\"{}\" {HIDDEN}", exe.display()));
         let wanted = command.filter(|_| on);
-        if autostart::command(self.entry) == wanted {
+        if autostart::command(entry) == wanted {
             return;
         }
-        if let Err(error) = autostart::set(self.entry, wanted.as_deref()) {
+        if let Err(error) = autostart::set(entry, wanted.as_deref()) {
             log::error!("starting with Windows couldn't be changed: {error}");
         }
     }

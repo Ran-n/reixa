@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.495555
-+ Revised: 	2026/12/24 10:12:32.391739
++ Revised: 	2026/12/25 16:57:41.394103
 */
 
 use serde::{Deserialize, Serialize};
@@ -159,9 +159,18 @@ impl Grid {
         self.merged.iter().find(|m| m.contains(c)).map_or(c, |m| m.at)
     }
 
-    /// Merges everything between two cells, taking in any merged cell it touches.
+    /// Whether the grid has all of `span` itself; the column a full grid adds comes and goes, so it can't be merged.
+    #[must_use]
+    pub fn holds(&self, span: &Span) -> bool {
+        span.at.row + span.rows <= self.rows.len() && span.at.col + span.cols <= self.cols.len()
+    }
+
+    /// Merges everything between two of its cells, taking in any merged cell it touches.
     pub fn merge(&mut self, a: Cell, b: Cell) {
         let mut span = Span::between(a, b);
+        if !self.holds(&span) {
+            return;
+        }
         while let Some(i) = self.merged.iter().position(|m| m.overlaps(&span)) {
             span = span.joined(&self.merged.remove(i));
         }

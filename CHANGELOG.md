@@ -16,6 +16,22 @@ follow [Semantic Versioning](https://semver.org/).
 - Fixed the installer closing, by force, any other program that had Reixa's file open at that moment, such as an antivirus or a
   backup. It asks Reixa to quit, also when another account's administrator installs it, and stops with nothing changed if it doesn't.
 - Fixed Reixa offering to remove an all-users copy as old when it was as new as the user's own, or newer.
+- Fixed a rule bringing in windows while its title was still being typed: it is saved when the box is left or Enter is pressed.
+- Fixed a name typed for a layout or a grid going to another one when the next click opened, added or removed a layout or a grid.
+- Fixed Undo taking out windows put in a grid since the change, and bringing back those taken out.
+- Fixed Undo removing a layout added after the change it took back; adding a layout and choosing monitors are now undone too.
+- Fixed Undo taking back several drags of the lines at once, or missing one.
+- Fixed a grid still holding windows on a monitor that the layout leaves alone.
+- Fixed a window dragged out of a grid being brought back by its rule after a visit to another virtual desktop, or after the shortcut
+  for the next layout with only one layout.
+- Fixed a window that had refused a small cell staying put when the cell was made bigger.
+- Fixed the column a full grid adds being offered for merging, which made cells that overlap.
+- Fixed a second grid being added over a monitor's own by a screen reader.
+- Fixed the main window's buttons, layouts, monitors and cells not being reachable with the keyboard.
+- Fixed the window becoming narrower than its open panels, and the licence page being cut off in a low window.
+- Fixed Settings not saying that a change couldn't be saved.
+- Fixed the choice for an empty cell staying in the old language after changing it.
+- Fixed a trial copy (`REIXA_DATA`) adding itself to the programs that start with Windows.
 
 ## [0.4.1] - 2026-12-25
 

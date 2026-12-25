@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.543117
-+ Revised: 	2026/12/23 17:29:41.324139
++ Revised: 	2026/12/25 16:57:41.428734
 */
 
 //! What the user sets up: layouts, the grids in them, their cells and their rules.
@@ -24,7 +24,7 @@ pub struct Layout {
     pub name: String,
     #[serde(default)]
     pub grids: Vec<Grid>,
-    /// Monitors left out of the picture in the editor.
+    /// Monitors the layout leaves alone: they are not in the picture, and a grid on one holds nothing.
     #[serde(default)]
     pub hidden_monitors: Vec<String>,
 }

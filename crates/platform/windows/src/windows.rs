@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:14.092936
-+ Revised: 	2026/12/24 10:12:32.593441
++ Revised: 	2026/12/25 16:57:41.618605
 */
 
 //! Other programs' windows: listing them and moving them.
@@ -15,9 +15,9 @@ use windows_sys::Win32::UI::HiDpi::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GUI_INMOVESIZE, GUITHREADINFO, GW_OWNER, GWL_EXSTYLE, GWL_STYLE, GetGUIThreadInfo, GetWindow,
-    GetWindowLongW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible, IsZoomed,
-    SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow,
-    SetWindowPos, WS_CAPTION, WS_EX_TOOLWINDOW, WS_THICKFRAME,
+    GetWindowLongW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible,
+    IsZoomed, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER,
+    SetForegroundWindow, SetWindowPos, WS_CAPTION, WS_EX_TOOLWINDOW, WS_THICKFRAME,
 };
 use windows_sys::core::BOOL;
 
@@ -46,6 +46,13 @@ pub fn open() -> Vec<WindowNow> {
     unsafe { EnumWindows(Some(add), &raw mut handles as LPARAM) };
     let processes = Processes::now();
     handles.into_iter().filter_map(|h| describe(h, &processes)).collect()
+}
+
+/// Whether a window still exists, also one that [`open`] leaves out.
+#[must_use]
+pub fn exists(handle: isize) -> bool {
+    // SAFETY: a query that takes any value.
+    unsafe { IsWindow(handle as HWND) != 0 }
 }
 
 unsafe extern "system" fn add(h: HWND, handles: LPARAM) -> BOOL {

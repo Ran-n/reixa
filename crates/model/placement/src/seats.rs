@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.769509
-+ Revised: 	2026/12/24 17:35:34.343607
++ Revised: 	2026/12/25 16:57:41.522678
 */
 
 use std::collections::BTreeMap;
@@ -30,6 +30,8 @@ pub struct Seat {
     /// In the column a full grid added, not in one of its own.
     pub(crate) extra: bool,
     pub(crate) last: Rect,
+    /// Where it was last told to go; a cell that changes is worth new tries.
+    pub(crate) sent: Rect,
     pub(crate) tries: u8,
 }
 

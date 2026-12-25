@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 21:48:24.937050
-+ Revised: 	2026/12/24 23:19:11.604642
++ Revised: 	2026/12/25 16:57:41.923338
 -->
 
 # Reixa user guide
@@ -28,7 +28,13 @@ The middle of the window shows your monitors as they stand on your desk.
 - **On monitor** moves the grid, with its windows, to another monitor. If that one has a grid, they change places.
 - **Empty grid** lets every window go; **Remove grid** removes the grid too.
 
-The small map on the left chooses which monitors a layout uses. The others are never touched.
+The small map on the left chooses which monitors a layout uses. The others are never touched. A grid on one of those lets its windows be until you
+use the monitor again.
+
+**Undo** takes back changes to your layouts and grids, not which windows you put in or took out since.
+
+Everything here works from the keyboard too: `Tab` goes from one thing to the next, and `Enter` or `Space` clicks it. `Shift+Space` on a
+second cell chooses both, to merge them.
 
 ## Putting windows in cells
 
@@ -100,7 +106,7 @@ Uninstalling leaves them. Delete the folder to remove everything.
 | A grid has a column too many | A rule brought more windows than cells. Drag that column's windows to other cells or out of the grid, and it goes |
 | A shortcut does nothing | Settings names the ones another program already uses |
 | The layouts are gone | A damaged file is kept beside the new one as `reixa.damaged.json` |
-| The update didn't install | The bar says why and links the release page, where you can download it |
+| The update didn't install | The bar says why. You can download it by hand from the [release page](https://github.com/Ran-n/reixa/releases/latest) |
 
 ## Help
 

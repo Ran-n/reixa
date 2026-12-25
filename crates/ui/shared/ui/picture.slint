@@ -1,5 +1,5 @@
 import { Look } from "theme.slint";
-import { Focus } from "parts.slint";
+import { ClickArea, ClickKeys, Focus } from "parts.slint";
 
 // Every position is a share of the picture, from 0 to 1.
 export struct MonitorView { name: string, label: string, x: float, y: float, w: float, h: float, has-grid: bool }
@@ -25,6 +25,8 @@ export component Picture inherits Rectangle {
     callback fill(int, int, int, int);
     callback split(int, int, int);
     callback move-line(int, bool, int, float, float);
+    // the line being moved was let go
+    callback drop-line();
 
     property <string> carried;
     property <string> carried-title;
@@ -41,18 +43,22 @@ export component Picture inherits Rectangle {
             width: m.w * sheet.width - 3px;
             height: m.h * sheet.height - 3px;
             background: add.has-hover && !m.has-grid ? Look.hover : Look.monitor;
-            border-width: 1px;
-            border-color: Look.monitor-line;
+            border-width: keys.has-focus ? 2px : 1px;
+            border-color: keys.has-focus ? Look.accent : Look.monitor-line;
             border-radius: 3px;
             accessible-role: button;
-            accessible-label: m.label;
-            accessible-action-default => { add.clicked(); }
-            add := TouchArea {
+            accessible-label: m.has-grid ? m.label : m.label + ": " + @tr("Add a grid");
+            accessible-enabled: !m.has-grid;
+            accessible-action-default => { if !m.has-grid { root.add-grid(m.name); } }
+            keys := ClickKeys { enabled: !m.has-grid; pressed => { root.add-grid(m.name); } }
+            add := ClickArea {
                 enabled: !m.has-grid;
                 mouse-cursor: pointer;
-                clicked => { Focus.away(); root.add-grid(m.name); }
+                clicked => { root.add-grid(m.name); }
             }
-            if !m.has-grid: VerticalLayout {
+            // a small monitor has no room for the words
+            if !m.has-grid && (self.width < 90px || self.height < 80px): Text { text: "+"; color: Look.accent; }
+            if !m.has-grid && self.width >= 90px && self.height >= 80px: VerticalLayout {
                 alignment: center;
                 padding: 4px;
                 Text { text: m.label; color: Look.soft; font-size: 13px; horizontal-alignment: center; wrap: word-wrap; }
@@ -82,6 +88,12 @@ export component Picture inherits Rectangle {
                 accessible-role: button;
                 accessible-label: c.title != "" ? c.title : @tr("Empty cell");
                 accessible-action-default => { root.choose(c.grid, c.row, c.col, false); }
+                cell-keys := ClickKeys {
+                    pressed(shift) => {
+                        root.choose(c.grid, c.row, c.col, shift);
+                        if !shift { menu.show({ x: self.width / 2, y: self.height / 2 }); }
+                    }
+                }
                 Text {
                     x: 4px;
                     width: parent.width - 8px;
@@ -119,6 +131,14 @@ export component Picture inherits Rectangle {
                         root.carried-y = c.y * sheet.height + self.mouse-y;
                     }
                 }
+                if cell-keys.has-focus: Rectangle {
+                    x: 3px;
+                    y: 3px;
+                    width: parent.width - 6px;
+                    height: parent.height - 6px;
+                    border-width: 2px;
+                    border-color: Look.ink;
+                }
             }
         }
 
@@ -130,7 +150,7 @@ export component Picture inherits Rectangle {
             background: grip.has-hover || grip.pressed ? Look.accent : transparent;
             grip := TouchArea {
                 mouse-cursor: l.upright ? ew-resize : ns-resize;
-                pointer-event(e) => { if e.kind == PointerEventKind.down { Focus.away(); } }
+                pointer-event(e) => { if e.kind == PointerEventKind.down { Focus.away(); } else if e.kind != PointerEventKind.move { root.drop-line(); } }
                 moved => {
                     root.move-line(l.grid, l.upright, l.index,
                         (parent.x + self.mouse-x) / sheet.width, (parent.y + self.mouse-y) / sheet.height);

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:13.703120
-+ Revised: 	2026/12/24 17:44:25.449355
++ Revised: 	2026/12/25 16:57:41.492666
 */
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -20,7 +20,7 @@ const MAX_TRIES: u8 = 5;
 #[derive(Debug, Default)]
 pub struct Engine {
     seats: Seats,
-    /// Taken out by the user: rules don't collect them again while they are open.
+    /// Taken out by the user: rules don't collect them again while they are open ([`Engine::forget_closed`]).
     released: BTreeSet<Handle>,
 }
 
@@ -28,6 +28,23 @@ impl Engine {
     /// Forgets who sits where, for a change of layout.
     pub fn clear(&mut self) {
         *self = Self::default();
+    }
+
+    /// Seats every window again from the places noted in the grids. Those taken out stay out.
+    pub fn reseat(&mut self) {
+        self.seats = Seats::default();
+    }
+
+    /// The windows the user took out of this layout.
+    #[must_use]
+    pub const fn released(&self) -> &BTreeSet<Handle> {
+        &self.released
+    }
+
+    /// Forgets the windows taken out that no longer exist. One that is only out of sight, such as on another virtual
+    /// desktop, isn't in the list `step` gets, but is still open.
+    pub fn forget_closed(&mut self, exists: impl Fn(Handle) -> bool) {
+        self.released.retain(|h| exists(*h));
     }
 
     #[must_use]
@@ -38,7 +55,6 @@ impl Engine {
     /// Brings the seats up to date with what is open and says what has to move.
     pub fn step(&mut self, layout: &mut Layout, monitors: &[Monitor], open: &[Open]) -> Vec<Move> {
         self.seats.0.retain(|h, _| open.iter().any(|w| w.handle == *h));
-        self.released.retain(|h| open.iter().any(|w| w.handle == *h));
         self.follow_grid_changes(layout);
         self.follow_titles(layout, open);
         self.seat_new(layout, monitors, open);
@@ -191,8 +207,8 @@ impl Engine {
         if own || added { Some((seat.cell, added)) } else { Some((self.seats.after_change(grid, seat), false)) }
     }
 
-    /// A renamed window keeps its cell. One that a rule seated before it had its name goes back to its old
-    /// cell once the name shows.
+    /// A renamed window keeps its cell, unless a rule brought it and its new name is that of a free cell's last window:
+    /// it goes there, because programs show their final name only some time after they open.
     fn follow_titles(&mut self, layout: &mut Layout, open: &[Open]) {
         for w in open.iter().filter(|w| !w.info.title.is_empty()) {
             let Some(seat) = self.seats.0.get(&w.handle).filter(|s| s.title != w.info.title) else { continue };
@@ -267,9 +283,10 @@ impl Engine {
         let (app, title) = (w.info.app.clone(), w.info.title.clone());
         let turn = self.seats.next_turn();
         let extra = is_added(layout, (grid, cell));
-        self.seats
-            .0
-            .insert(w.handle, Seat { grid, cell, by, app, title, turn, extra, last: Rect::default(), tries: 0 });
+        self.seats.0.insert(
+            w.handle,
+            Seat { grid, cell, by, app, title, turn, extra, last: Rect::default(), sent: Rect::default(), tries: 0 },
+        );
         self.note(layout, w.handle);
     }
 
@@ -301,8 +318,9 @@ impl Seat {
             self.tries = 0;
             return false;
         }
-        self.tries = if frame == self.last { self.tries.saturating_add(1) } else { 0 };
-        self.last = frame;
+        let again = frame == self.last && to == self.sent;
+        self.tries = if again { self.tries.saturating_add(1) } else { 0 };
+        (self.last, self.sent) = (frame, to);
         self.tries <= MAX_TRIES
     }
 }

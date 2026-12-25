@@ -17,7 +17,8 @@ export component ReixaWindow inherits Window {
     icon: @image-url("../../../../assets/logo.svg");
     preferred-width: 1140px;
     preferred-height: 620px;
-    min-width: 560px;
+    // what the open panels and the bar over the picture need
+    min-width: max(560px, 320px + (Licence.licensed && root.left-panel ? 200px : 0px) + (Licence.licensed && root.right-panel && !root.in-settings ? 300px : 0px));
     min-height: 400px;
     background: Look.back;
     default-font-family: "Segoe UI";
@@ -67,6 +68,7 @@ export component ReixaWindow inherits Window {
     callback carry(string, float, float, bool);
     callback split(int, int, int);
     callback move-line(int, bool, int, float, float);
+    callback drop-line();
     callback rename-grid(string);
     callback resize-grid(int, int);
     callback set-when-full(int);
@@ -91,6 +93,8 @@ export component ReixaWindow inherits Window {
     VerticalLayout {
         y: 0;
         if Update.banner != UpdateBanner.hidden: UpdateBar { }
+        // elsewhere the line under the picture says it
+        if root.in-settings && root.message != "": HorizontalLayout { padding: 14px; Note { text: root.message; } }
         if !Licence.licensed && !root.in-settings: KeyPage { open-settings => { root.in-settings = true; } }
         if !Licence.licensed && root.in-settings: VerticalLayout {
             HorizontalLayout { padding: 8px; alignment: start; Button { text: @tr("Back"); clicked => { root.in-settings = false; } } }
@@ -119,8 +123,8 @@ export component ReixaWindow inherits Window {
                     padding: 8px;
                     spacing: 6px;
                     IconButton { shape: Shapes.left; label: root.left-panel ? @tr("Hide the left panel") : @tr("Show the left panel"); clicked => { root.fold(!root.left-panel, root.right-panel); } }
-                    if !root.in-settings: NameBox { width: 190px; value: root.layouts[root.active]; accessible-label: @tr("Name of the layout"); saved(t) => { if t == "" { self.text = self.value; } else { root.rename-layout(t); } } }
-                    if !root.in-settings && root.layouts.length > 1: Button { text: @tr("Remove"); clicked => { root.remove-layout(); } }
+                    if !root.in-settings: NameBox { min-width: 90px; preferred-width: 190px; max-width: 190px; value: root.layouts[root.active]; accessible-label: @tr("Name of the layout"); saved(t) => { if t == "" { self.text = self.value; } else { root.rename-layout(t); } } }
+                    if !root.in-settings && root.layouts.length > 1: Button { text: @tr("Remove"); changed pressed => { if self.pressed { Focus.away(); } } clicked => { root.remove-layout(); } }
                     Rectangle { horizontal-stretch: 1; }
                     IconButton { shape: Shapes.undo; label: @tr("Undo"); enabled: root.can-undo; clicked => { root.undo(); } }
                     if !root.in-settings: IconButton { shape: Shapes.right; label: root.right-panel ? @tr("Hide the right panel") : @tr("Show the right panel"); clicked => { root.fold(root.left-panel, !root.right-panel); } }
@@ -143,6 +147,7 @@ export component ReixaWindow inherits Window {
                         fill(g, r, c, i) => { root.choose(g, r, c, false); root.fill-cell(i > 0 ? root.choice-handles[i - 1] : ""); }
                         split(g, r, c) => { root.split(g, r, c); }
                         move-line(g, u, i, x, y) => { root.move-line(g, u, i, x, y); }
+                        drop-line => { root.drop-line(); }
                     }
                 }
                 if !root.in-settings: HorizontalLayout {

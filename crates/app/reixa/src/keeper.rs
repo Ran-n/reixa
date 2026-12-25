@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:55:20.823092
-+ Revised: 	2026/12/24 17:44:25.393853
++ Revised: 	2026/12/25 16:57:41.160302
 */
 
 //! The thread that owns the saved document and keeps the windows in place. Everything else asks it.
@@ -12,15 +12,16 @@ use std::sync::{Arc, PoisonError};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use reixa_layout::{Cell, Document, DragKey, Layout, Point, Rect};
+use reixa_layout::{Cell, Document, DragKey, Point, Rect};
 use reixa_placement::{Dropped, Engine, Handle, Monitor, Open, State};
 use reixa_windows::events::{Drag, Event, HeldKey, Keys, Landing, Listener, SharedTargets, active_window, listen};
 use reixa_windows::monitors::{self, MonitorInfo};
 use reixa_windows::windows;
 
+use crate::history::{History, Undo};
+
 /// How soon a window that was moved goes back.
 const PULSE: Duration = Duration::from_millis(700);
-const UNDO_STEPS: usize = 50;
 
 type Edit = Box<dyn FnOnce(&mut Document, &mut Engine) + Send>;
 
@@ -28,6 +29,8 @@ enum Order {
     Happened(Event),
     /// A change to what is saved; with `Undoable` the layouts before it are kept.
     Change(Undo, Edit),
+    /// The line being dragged was let go.
+    EndRun,
     Undo,
     TogglePause,
     Allow(Holding),
@@ -45,14 +48,6 @@ enum Order {
 pub enum Holding {
     Allowed,
     Locked,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Undo {
-    Undoable,
-    /// One of a run, such as a line being dragged: the whole run is undone at once.
-    Run,
-    Not,
 }
 
 /// A window in a cell, for the picture.
@@ -109,6 +104,10 @@ impl Keeper {
         self.send(Order::Change(undo, Box::new(edit)));
     }
 
+    pub fn end_run(&self) {
+        self.send(Order::EndRun);
+    }
+
     pub fn undo(&self) {
         self.send(Order::Undo);
     }
@@ -153,8 +152,7 @@ struct Work {
     saved: Document,
     file: PathBuf,
     engine: Engine,
-    earlier: Vec<Vec<Layout>>,
-    in_run: bool,
+    history: History,
     holding: Holding,
     /// The window in the user's hand; it is left alone until it is let go.
     dragged: Option<Handle>,
@@ -172,8 +170,7 @@ impl Work {
             saved: document,
             file,
             engine: Engine::default(),
-            earlier: Vec::new(),
-            in_run: false,
+            history: History::default(),
             // until the licence has been looked at
             holding: Holding::Locked,
             dragged: None,
@@ -202,6 +199,7 @@ impl Work {
                 return false;
             }
             self.obey(order);
+            self.history.let_go(&self.now.document, self.engine.released());
         }
         true
     }
@@ -210,12 +208,8 @@ impl Work {
         match order {
             Order::Happened(event) => self.happened(event),
             Order::Change(undo, edit) => self.change(undo, edit),
-            Order::Undo => {
-                if let Some(layouts) = self.earlier.pop() {
-                    self.now.document.layouts = layouts;
-                    self.engine.clear();
-                }
-            }
+            Order::EndRun => self.history.end_run(),
+            Order::Undo => self.history.take_back(&mut self.now.document, &mut self.engine),
             Order::TogglePause => self.now.paused = !self.now.paused,
             Order::Allow(holding) => self.holding = holding,
             Order::Empty(grid) => self.empty(grid),
@@ -237,12 +231,8 @@ impl Work {
         let (layouts, active) = (self.now.document.layouts.clone(), self.now.document.active);
         let shortcuts = self.now.document.settings.shortcuts.clone();
         edit(&mut self.now.document, &mut self.engine);
-        let goes_on = undo == Undo::Run && self.in_run;
-        self.in_run = undo == Undo::Run;
-        if undo != Undo::Not && !goes_on && layouts != self.now.document.layouts {
-            self.earlier.push(layouts);
-            let extra = self.earlier.len().saturating_sub(UNDO_STEPS);
-            self.earlier.drain(..extra);
+        if layouts != self.now.document.layouts {
+            self.history.note(undo, layouts, active);
         }
         if active != self.now.document.active {
             self.engine.clear();
@@ -262,8 +252,10 @@ impl Work {
             Event::Shortcut(0) => self.now.paused = !self.now.paused,
             Event::Shortcut(1) => {
                 let d = &mut self.now.document;
-                d.active = (d.active + 1) % d.layouts.len().max(1);
-                self.engine.clear();
+                if d.layouts.len() > 1 {
+                    d.active = (d.active + 1) % d.layouts.len();
+                    self.engine.clear();
+                }
             }
             Event::Shortcut(_) => self.advance(active_window()),
         }
@@ -273,7 +265,7 @@ impl Work {
         if self.rests() || !drag.moved {
             return;
         }
-        let monitors = areas(&self.now.monitors);
+        let monitors = self.areas();
         let Some(w) = open_window(drag.handle) else { return };
         let at = Point { x: drag.pointer.0, y: drag.pointer.1 };
         let Some(layout) = self.now.document.layout_mut() else { return };
@@ -293,7 +285,7 @@ impl Work {
     }
 
     fn swap(&mut self, target: (u32, Cell), w: &Open, there: Option<Handle>) {
-        let monitors = areas(&self.now.monitors);
+        let monitors = self.areas();
         let Some(layout) = self.now.document.layout_mut() else { return };
         self.engine.swap(layout, &monitors, (w, there, target));
         self.show_stack(target);
@@ -352,7 +344,7 @@ impl Work {
         }
         self.now.seated = self.seated();
         self.now.cells = self.cells();
-        self.now.can_undo = !self.earlier.is_empty();
+        self.now.can_undo = !self.history.is_empty();
         self.save();
         self.share_targets();
         if self.shown.as_ref() != Some(&self.now) {
@@ -362,7 +354,8 @@ impl Work {
     }
 
     fn put_back(&mut self, open: &[Open]) {
-        let monitors = areas(&self.now.monitors);
+        let monitors = self.areas();
+        self.engine.forget_closed(windows::exists);
         let Some(layout) = self.now.document.layout_mut() else { return };
         for m in self.engine.step(layout, &monitors, open) {
             windows::place(m.handle, (m.to.left, m.to.top, m.to.right, m.to.bottom));
@@ -399,9 +392,16 @@ impl Work {
         }
     }
 
+    /// The monitors the layout uses. One it leaves alone counts as missing: its grid waits, and its windows stay as they are.
+    fn areas(&self) -> Vec<Monitor> {
+        let hidden = self.now.document.layout().map(|l| l.hidden_monitors.as_slice()).unwrap_or_default();
+        let used = self.now.monitors.iter().filter(|m| !hidden.contains(&m.name));
+        used.map(|m| Monitor { name: m.name.clone(), area: to_rect(m.area) }).collect()
+    }
+
     fn cells(&self) -> Vec<(u32, Cell, Rect)> {
         let Some(layout) = self.now.document.layout() else { return Vec::new() };
-        let monitors = areas(&self.now.monitors);
+        let monitors = self.areas();
         let placed = layout.grids.iter().filter_map(|g| Some((g, monitors.iter().find(|m| m.name == g.monitor)?)));
         placed.flat_map(|(g, m)| self.engine.cells_of(g, m.area).into_iter().map(|(c, r)| (g.id, c, r))).collect()
     }
@@ -448,10 +448,6 @@ fn choices(open: &[Open]) -> Vec<Choice> {
     let mut all: Vec<Choice> = open.iter().map(|w| Choice { handle: w.handle, label: label(w) }).collect();
     all.sort_by_key(|c| (c.label.to_lowercase(), c.handle));
     all
-}
-
-fn areas(monitors: &[MonitorInfo]) -> Vec<Monitor> {
-    monitors.iter().map(|m| Monitor { name: m.name.clone(), area: to_rect(m.area) }).collect()
 }
 
 const fn to_rect(e: reixa_windows::Edges) -> Rect {

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:55:20.425370
-+ Revised: 	2026/12/24 17:35:33.937058
++ Revised: 	2026/12/25 16:57:41.119803
 */
 
 //! What each button, box and drag in the window does.
@@ -13,7 +13,8 @@ use reixa_layout::{Cell, Document, Grid, Layout, Panels, Rule, Shortcuts, Theme,
 use reixa_ui_shared::{ReixaWindow, SettingsView};
 use slint::ComponentHandle as _;
 
-use crate::keeper::{Keeper, Snapshot, Undo};
+use crate::history::Undo;
+use crate::keeper::{Keeper, Snapshot};
 use crate::view::{self, Chosen, DRAG_KEYS, Frame, LANGUAGES};
 
 /// What the window shows, and the way to change it.
@@ -92,7 +93,7 @@ fn connect_layouts(window: &ReixaWindow, desk: &Rc<Desk>) {
     let d = Rc::clone(desk);
     window.on_add_layout(move || {
         d.chosen.take();
-        d.keeper.change(Undo::Not, |doc, _| {
+        d.keeper.change(Undo::Undoable, |doc, _| {
             let name = (doc.layouts.len() + 1).to_string();
             doc.layouts.push(Layout { name, ..Layout::default() });
             doc.active = doc.layouts.len() - 1;
@@ -115,7 +116,7 @@ fn connect_layouts(window: &ReixaWindow, desk: &Rc<Desk>) {
     });
     let d = Rc::clone(desk);
     window.on_show_monitor(move |name, show| {
-        d.on_layout(Undo::Not, move |l| {
+        d.on_layout(Undo::Undoable, move |l| {
             l.hidden_monitors.retain(|m| *m != name.as_str());
             if !show {
                 l.hidden_monitors.push(name.into());
@@ -130,6 +131,7 @@ fn connect_picture(window: &ReixaWindow, desk: &Rc<Desk>) {
         let id = d.now.borrow().document.layout().map_or(1, Layout::next_grid_id);
         *d.chosen.borrow_mut() = Chosen { grid: id, ..Chosen::default() };
         d.on_layout(Undo::Undoable, move |l| {
+            l.hidden_monitors.retain(|m| *m != monitor.as_str());
             l.grids.push(Grid::new(id, &id.to_string(), &monitor, (1, 1)));
         });
     });
@@ -175,6 +177,8 @@ fn connect_drags(window: &ReixaWindow, desk: &Rc<Desk>) {
             (None, _) => {}
         });
     });
+    let d = Rc::clone(desk);
+    window.on_drop_line(move || d.keeper.end_run());
 }
 
 fn connect_grid(window: &ReixaWindow, desk: &Rc<Desk>) {
@@ -224,7 +228,7 @@ fn connect_rules(window: &ReixaWindow, desk: &Rc<Desk>) {
     });
     let d = Rc::clone(desk);
     window.on_set_rule(move |i, r| {
-        d.on_grid(Undo::Run, move |g| {
+        d.on_grid(Undo::Undoable, move |g| {
             if let Some(rule) = g.rules.get_mut(i as usize) {
                 *rule = Rule { app: r.app.into(), title: r.title.into(), running: r.running.into() };
             }

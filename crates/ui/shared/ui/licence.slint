@@ -1,4 +1,4 @@
-import { Button, LineEdit, Spinner } from "std-widgets.slint";
+import { Button, LineEdit, ScrollView, Spinner } from "std-widgets.slint";
 import { Look } from "theme.slint";
 import { Heading, Note } from "parts.slint";
 import { Link } from "about.slint";
@@ -23,11 +23,15 @@ export global Licence {
 }
 
 // In place of everything else until there is a valid licence.
-export component KeyPage inherits Rectangle {
+export component KeyPage inherits ScrollView {
     callback open-settings();
     function send() { if !Licence.busy && Licence.key != "" { Licence.activate(Licence.key); } }
+    content-width: self.visible-width;
+    content-height: max(self.visible-height, card.preferred-height + 24px);
     Rectangle {
-        width: min(460px, parent.width - 24px);
+        x: (root.content-width - self.width) / 2;
+        y: (root.content-height - self.height) / 2;
+        width: min(460px, root.visible-width - 24px);
         height: card.preferred-height;
         border-radius: 12px;
         border-width: 1px;

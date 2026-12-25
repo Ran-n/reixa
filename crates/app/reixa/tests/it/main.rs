@@ -1,11 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:55:22.402719
-+ Revised: 	2026/12/24 17:35:34.161963
++ Revised: 	2026/12/25 16:57:41.355355
 */
 
 //! Draws the window without showing it. The pictures go to `target/pictures` to be looked at.
 
+mod editing;
 mod pages;
 
 use std::cell::Cell as Changing;
@@ -256,6 +257,7 @@ fn new_pages(paper: &MinimalSoftwareWindow, window: &ReixaWindow, s: &mut Snapsh
         seen.extend(pages::update_bar(paper, window, look));
         seen.extend(pages::key_page(paper, window, look));
     }
+    seen.push(editing::small_key_page(paper));
     seen.push(pages::settings_without_a_licence(paper, window));
     pages::licensed(window);
     settle(paper);
@@ -295,6 +297,7 @@ fn every_state_draws_differently() {
     view::draw(&window, &s, Chosen { to: None, ..chosen });
     seen.push(picture(&paper, "more-gl"));
     click_the_map(&paper, &window);
+    seen.extend(editing::type_and_tab(&paper, &window));
     window.set_in_settings(true);
     seen.extend(walk_through_about(&paper, &window, &mut s));
     window.set_in_settings(false);
