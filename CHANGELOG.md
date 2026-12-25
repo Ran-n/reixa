@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:15.000557
-+ Revised: 	2026/12/25 16:57:41.085868
++ Revised: 	2026/12/25 16:58:25.508095
 -->
 
 # Changelog
@@ -10,6 +10,8 @@ All notable changes to Reixa. The format is [Keep a Changelog](https://keepachan
 follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.4.2] - 2026-12-25
 
 ### Fixed
 

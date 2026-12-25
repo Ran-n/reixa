@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/23 12:45:13.220503
-#+ Revised: 	2026/12/24 19:09:49.935726
+#+ Revised: 	2026/12/25 16:58:25.472737
 # ------------------------------------------------------------------------------
 
 # The workspace: one crate per part of the app, grouped by layer under crates/<layer>/<name>.
@@ -11,7 +11,7 @@ members = ["crates/*/*"]
 resolver = "3"
 
 [workspace.package]
-version = "0.4.1"
+version = "0.4.2"
 edition = "2024"
 authors = ["Ran# <ran.hash@proton.me>"]
 license-file = "LICENSE"
