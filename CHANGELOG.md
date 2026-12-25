@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:15.000557
-+ Revised: 	2026/12/25 01:49:00.569691
++ Revised: 	2026/12/25 03:53:37.267183
 -->
 
 # Changelog
@@ -10,6 +10,11 @@ All notable changes to Reixa. The format is [Keep a Changelog](https://keepachan
 follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+### Fixed
+
+- Fixed the installer closing, by force, any other program that had Reixa's file open at that moment, such as an antivirus or a
+  backup. It asks Reixa to quit, and stops with nothing changed if it doesn't.
 
 ## [0.4.1] - 2026-12-25
 

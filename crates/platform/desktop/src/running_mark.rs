@@ -1,12 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/10 07:48:25.432297
-+ Revised: 	2026/12/24 23:35:34.680214
++ Revised: 	2026/12/25 03:53:37.386956
 */
 
 //! Named mutexes that mark the app as running, for the installer: Uninstall checks for the one
 //! named after its install folder (`CheckForMutexes` in `packaging/windows/reixa.iss`) and
-//! asks the user to quit first; Setup closes a running copy itself (`CloseApplications=force`).
+//! asks the user to quit first; Setup asks a running copy to quit itself (`--quit`), and stops if it doesn't.
 //! Named per folder, a copy elsewhere (a portable one, or the installer test's beside a real
 //! install) never holds up another folder's uninstall. The plain name is held too, for a check
 //! that doesn't know the folder. A copy for all users may be open in another person's session, where

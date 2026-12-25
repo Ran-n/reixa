@@ -1,13 +1,14 @@
 <#
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 09:12:32.150000
-+ Revised: 	2026/12/24 23:19:11.748083
++ Revised: 	2026/12/25 03:53:37.735958
 #>
 
 # Tests the Windows setup silently: refuses to run while Reixa is installed on this account, then installs,
 # reinstalls over itself and over a running copy, runs the update route the app uses (wait for the closing copy,
 # renew the shortcut spelling, delete the note, reopen the app; and give up on a copy that doesn't close), refuses
-# to uninstall a running copy, and uninstalls, checking that nothing is left. That copy is this user's alone; only its
+# to replace a copy that doesn't quit, leaves another program that reads Reixa's file running, refuses to uninstall a running
+# copy, and uninstalls, checking that nothing is left. That copy is this user's alone; only its
 # first install says so, so the later runs also show that Setup keeps the mode. With administrator rights it then installs
 # as a new user would, for all users: that setup stops while a copy is open in another session (a mark for the whole computer
 # stands for it), leaves the note an older version put in the user's folder, and uninstalls with all an update left.
@@ -281,6 +282,31 @@ try {
     Assert-That ($running.ExitCode -eq 0) "the running copy ended with $($running.ExitCode), not a clean quit"
     Test-Installed
     Write-Output 'reinstall over a running copy: ok'
+
+    # Another program that has the file open, as an antivirus or a backup does, is none of Setup's business.
+    $reading = "`$f = [IO.File]::Open('$exePath', 'Open', 'Read', 'ReadWrite, Delete'); 'open' | Set-Content '$scratch\reading'; Start-Sleep 120"
+    $reader = Start-Process powershell -ArgumentList '-NoProfile', '-Command', "`"$reading`"" -WindowStyle Hidden -PassThru
+    try {
+        $deadline = (Get-Date).AddSeconds(30)
+        while (-not (Test-Path "$scratch\reading") -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 250 }
+        Assert-That (Test-Path "$scratch\reading") 'the reading program never opened the file'
+        Invoke-Setup ($common + "/LOG=`"$scratch\over-reader.log`"") $Installer
+        Assert-That (-not $reader.HasExited) 'setup closed another program that was reading the file'
+    }
+    finally { if (-not $reader.HasExited) { $reader.Kill() } }
+    Test-Installed
+    Write-Output 'reinstall while another program reads the file: ok'
+
+    # A copy that doesn't quit when asked (its mark stands for it): Setup stops, with nothing changed.
+    $stuck = New-Object Threading.Mutex($false, (Get-MarkName $installDir))
+    try {
+        $setup = Start-Process -FilePath $Installer -ArgumentList ($common + "/LOG=`"$scratch\stuck.log`"") -PassThru
+        Assert-That ($setup.WaitForExit(120000)) 'setup didn''t give up on a copy that doesn''t quit'
+        Assert-That ($setup.ExitCode -ne 0) 'setup went on although a copy was still running'
+    }
+    finally { $stuck.Dispose() }
+    Test-Installed
+    Write-Output 'reinstall over a copy that doesn''t quit stops: ok'
 
     # The app's own update: shortcuts written in another case, as an earlier setup could leave them.
     foreach ($shortcut in $shortcuts.Values) {

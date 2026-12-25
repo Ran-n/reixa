@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 21:48:24.615680
-+ Revised: 	2026/12/24 23:19:11.539918
++ Revised: 	2026/12/25 03:53:37.498021
 -->
 
 # Development guide
@@ -60,7 +60,7 @@ REIXA_LICENCE_TEST_KEY=<key> cargo test -p reixa --lib -- --ignored
 `REIXA_DATA=<folder>` starts a copy beside the real one: its layouts are in that folder, it has its own name for Windows, and it never
 looks for updates by itself. The licence is the account's.
 
-`reixa.exe --quit` asks the running copy to save and end; the installer does so before it replaces it. `--minimized` starts without a window.
+`reixa.exe --quit` asks the running copy to save and end; the installer does so before it replaces it, and stops if the copy is still running 45 seconds later. `--minimized` starts without a window.
 
 Debug builds also read `REIXA_RELEASE_TARGET`, `REIXA_UPDATE_SOURCES`, `REIXA_UPDATE_KEY` and `REIXA_UPDATE_DIR`, so an update can be tried
 against a local server. Release builds ignore them.

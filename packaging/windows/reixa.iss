@@ -1,7 +1,7 @@
 ﻿; ------------------------------------------------------------------------------
 ;+ Authors: 	Ran# <ran.hash@proton.me>
 ;+ Created: 	2026/12/02 09:11:29.644537
-;+ Revised: 	2026/12/25 01:24:47.629374
+;+ Revised: 	2026/12/25 03:53:37.597664
 ; ------------------------------------------------------------------------------
 
 ; Reixa installer: for all users, into Program Files with administrator rights. The dialog, or /CURRENTUSER,
@@ -68,10 +68,10 @@ LicenseFile=..\..\LICENSE
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
-; Setup asks a running copy to quit (PrepareToInstall in [Code]); one that doesn't is closed by force
-; (Restart Manager). RestartApplications=no: Setup never starts the app except
-; the [Run] entry below and, for an update, the reopening in [Code].
-CloseApplications=force
+; Setup asks a running copy to quit, and stops if it doesn't (PrepareToInstall in [Code]). Inno's own way would close,
+; by force in a silent run, every program that has reixa.exe open at that moment, such as an antivirus or a backup reading it.
+; Nor does Setup start the app, except for the [Run] entry below and, for an update, the reopening in [Code].
+CloseApplications=no
 RestartApplications=no
 VersionInfoVersion={#NumericVersion}
 
@@ -117,6 +117,8 @@ Type: filesandordirs; Name: "{app}\reixa-update-temp"
 [CustomMessages]
 english.StillRunning=Reixa is running. Quit it from its tray icon (Quit), then click OK to go on, or Cancel to stop.
 galician.StillRunning=Reixa está en marcha. Péchao desde a súa icona da bandexa (Saír) e preme Aceptar para seguir, ou Cancelar para parar.
+english.NotClosed=Reixa is still running, so nothing was changed. Quit it from its tray icon (Quit), then try again.
+galician.NotClosed=Reixa segue en marcha, así que non se cambiou nada. Péchao desde a súa icona da bandexa (Saír) e téntao de novo.
 english.Elsewhere=Reixa is open in another person's session on this computer. Quit it there, then try again.
 galician.Elsewhere=Reixa está en marcha na sesión doutra persoa neste ordenador. Péchao alí e téntao de novo.
 
@@ -219,6 +221,23 @@ begin
   Result := ExpandConstant('{param:' + Name + '|}');
 end;
 
+// Whether the program's file can be replaced: Windows lets nobody write to that of a running program, which can last a
+// moment longer than the program's running mark.
+function IsProgramFree(const Path: String): Boolean;
+var
+  Stream: TFileStream;
+begin
+  Result := True;
+  if not FileExists(Path) then
+    Exit;
+  try
+    Stream := TFileStream.Create(Path, fmOpenReadWrite or fmShareDenyNone);
+    Stream.Free;
+  except
+    Result := False;
+  end;
+end;
+
 // A running copy is asked to quit, but a copy closing to update is waited for:
 // it ends on its own and keeps its last settings. Past the wait, Setup stops before changing anything.
 // In a plain install over a running copy, that copy is asked to quit: closing its window would only hide it.
@@ -240,7 +259,6 @@ begin
   if (Seconds = 0) and CheckForMutexes(Name)
     and Exec(ExpandConstant('{app}\reixa.exe'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code) then
   begin
-    // A copy that still runs after this is closed by CloseApplications.
     while (Waited < 45 * 4) and CheckForMutexes(Name) do
     begin
       Sleep(250);
@@ -250,7 +268,18 @@ begin
   if OnlyElsewhere(Folder) then
     Result := CustomMessage('Elsewhere')
   else if (Seconds > 0) and CheckForMutexes(Name) then
-    Result := 'The running copy did not close within ' + IntToStr(Seconds) + ' seconds.';
+    Result := 'The running copy did not close within ' + IntToStr(Seconds) + ' seconds.'
+  else if CheckForMutexes(Name) then
+    Result := CustomMessage('NotClosed');
+  if Result <> '' then
+    Exit;
+  // Past this Setup tries all the same: another program may be reading the file, and most let it be replaced.
+  Waited := 0;
+  while (Waited < 10 * 4) and not IsProgramFree(ExpandConstant('{app}\reixa.exe')) do
+  begin
+    Sleep(250);
+    Waited := Waited + 1;
+  end;
 end;
 
 // Deletes what says that this setup is under way. With administrator rights that is only its own file in the program's
@@ -335,7 +364,7 @@ begin
     Log('The app could not be reopened: ' + SysErrorMessage(Code));
 end;
 
-// Uninstall can't remove a running program, and Restart Manager only helps Setup: ask the user to quit
+// Uninstall can't remove a running program: ask the user to quit
 // first. A silent uninstall stops (exit code 1) rather than leave half the files behind.
 function InitializeUninstall(): Boolean;
 var
