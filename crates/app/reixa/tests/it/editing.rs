@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 16:57:40.937882
-+ Revised: 	2026/12/25 16:57:40.937882
++ Revised: 	2026/12/27 01:44:14.006471
 */
 
 //! What is being typed is saved before a click elsewhere does its work, and everything can be reached with the keyboard.
@@ -18,7 +18,7 @@ use super::{Picture, SIZE, click, picture, settle};
 
 type Told = Rc<RefCell<Vec<String>>>;
 
-fn press(paper: &MinimalSoftwareWindow, text: impl Into<SharedString>) {
+pub fn press(paper: &MinimalSoftwareWindow, text: impl Into<SharedString>) {
     let text = text.into();
     paper.dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
     paper.dispatch_event(WindowEvent::KeyReleased { text });

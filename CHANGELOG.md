@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:15.000557
-+ Revised: 	2026/12/25 16:58:25.508095
++ Revised: 	2026/12/27 01:44:13.866647
 -->
 
 # Changelog
@@ -10,6 +10,19 @@ All notable changes to Reixa. The format is [Keep a Changelog](https://keepachan
 follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+### Added
+
+- Added the languages with their flags and their own names: one button opens the list, in Settings and in the corner of the licence page.
+- Added the new version, when there is one, to the tray icon's tip and menu, for when the window is closed.
+- Added a link to look for updates now on the licence page.
+
+### Changed
+
+- Changed the update check to run at every start and every hour, instead of once a day, and a quarter of an hour after one that fails.
+- Changed the licence page to have the language as its only setting. Without a licence, updates are always looked for, and a skipped
+  version is offered.
+- Changed the list of languages to leave out "Like Windows" from the languages: Windows' language is used until one is chosen.
 
 ## [0.4.2] - 2026-12-25
 

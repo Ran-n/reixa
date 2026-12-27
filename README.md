@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:52.674162
-+ Revised: 	2026/12/24 23:19:08.524151
++ Revised: 	2026/12/27 01:44:13.899939
 -->
 
 <div align="center">
@@ -117,7 +117,7 @@ The [user guide](docs/user-guide.md) covers every part of Reixa.
 
 - **No account, no telemetry.** Reixa sends nothing about what you do or which windows you have open.
 - **The licence check.** Activating sends your key, this computer's name and Reixa's version to `clavren.breren.com`; after that, a signed check once a day. Reixa works for 30 days without internet.
-- **The update check.** Once a day Reixa asks GitHub and GitLab for the latest version. Turn it off in **Settings › Updates**.
+- **The update check.** Reixa asks GitHub and GitLab for the latest version when it starts and every hour while it is open. Turn it off in **Settings › Updates**; without a licence it always looks, because Settings can't be opened then.
 - **Your layouts stay on your computer,** in `%APPDATA%\Breren\reixa`. They include the titles of the windows in your grids.
 - **The licence is stored encrypted** for your Windows account, in the same folder.
 

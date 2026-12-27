@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 18:35:17.848822
-+ Revised: 	2026/12/23 21:48:21.140117
++ Revised: 	2026/12/27 01:44:14.278529
 */
 
 //! The updater's state, held by the window's updater: the last check, the offer, the workers
@@ -16,7 +16,7 @@ use std::thread::JoinHandle;
 
 use reixa_ui_shared::ReixaWindow;
 use reixa_ui_texts::not_saved;
-use reixa_update::{DownloadError, InstallError, Offer, Progress, Status};
+use reixa_update::{DownloadError, Ended, InstallError, Offer, Progress, Status};
 use semver::Version;
 
 use crate::rules::{CheckOrigin, OldCopyRemoval, Phase, Problem};
@@ -52,10 +52,13 @@ pub(crate) struct State {
     pub(crate) installed: Arc<AtomicBool>,
     /// counts schedule changes, so a timer from before one does nothing
     pub(crate) generation: u64,
-    /// seconds since the epoch of a failed check after the last success
-    pub(crate) failed_at: Option<i64>,
-    /// no automatic check before this (start-up plus a minute)
+    /// when this run's last check ended, in seconds since the epoch, and how
+    pub(crate) last_ended: Option<(i64, Ended)>,
+    /// no automatic check before this (start-up plus a moment)
     pub(crate) earliest: i64,
+    /// only the licence page can be reached, not Settings: checks run whatever the switch says, and a skipped version is
+    /// offered, because there is no other way to update from there
+    pub(crate) locked: bool,
     /// a newer-data check was asked for while busy: it runs once free
     pub(crate) newer_pending: bool,
     /// the old all-users copy to offer removing; cleared once it is gone
@@ -139,8 +142,9 @@ impl Core {
             cancel: Arc::new(AtomicBool::new(false)),
             installed: Arc::new(AtomicBool::new(false)),
             generation: 0,
-            failed_at: None,
+            last_ended: None,
             earliest: 0,
+            locked: false,
             newer_pending: false,
             old_copy,
             old_copy_hidden: false,

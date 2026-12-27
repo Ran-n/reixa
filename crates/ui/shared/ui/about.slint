@@ -1,6 +1,6 @@
 import { AboutSlint, Button, ScrollView } from "std-widgets.slint";
 import { Look } from "theme.slint";
-import { Heading, Note, Row, Shapes } from "parts.slint";
+import { ClickKeys, Heading, Note, Row, Shapes } from "parts.slint";
 import { StainedGlass } from "stained.slint";
 
 export struct LicenceView { name: string, used-by: string, text: string }
@@ -15,21 +15,24 @@ export global About {
     in property <bool> moving: true;
 }
 
-export component Link inherits Text {
-    in property <string> url;
+export component TextButton inherits Text {
+    in property <bool> enabled: true;
+    callback clicked();
+    opacity: root.enabled ? 1 : 0.5;
     color: Look.accent;
     font-size: 13px;
     accessible-role: button;
     accessible-label: root.text;
-    accessible-action-default => { Platform.open-url(root.url); }
-    focus := FocusScope {
-        key-pressed(e) => {
-            if e.text == Key.Return || e.text == " " { Platform.open-url(root.url); return EventResult.accept; }
-            return EventResult.reject;
-        }
-    }
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    focus := ClickKeys { enabled: root.enabled; pressed => { root.clicked(); } }
     if area.has-hover || focus.has-focus: Rectangle { y: parent.height - 1px; height: 1px; background: Look.accent; }
-    area := TouchArea { mouse-cursor: pointer; clicked => { Platform.open-url(root.url); } }
+    area := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+export component Link inherits TextButton {
+    in property <string> url;
+    clicked => { Platform.open-url(root.url); }
 }
 
 export component AboutPanel inherits VerticalLayout {

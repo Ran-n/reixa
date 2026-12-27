@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 18:35:17.937758
-+ Revised: 	2026/12/23 21:48:21.375849
++ Revised: 	2026/12/27 01:44:14.313446
 */
 
 //! The updater in the window: `wire` makes it, `start` begins its schedule, and the calls below are
@@ -17,7 +17,7 @@ use reixa_update::Build;
 use semver::Version;
 use slint::ComponentHandle;
 
-use crate::rules::{AutoCheck, CheckOrigin, POLL, Phase, Problem, Slot, may_start_check};
+use crate::rules::{AutoCheck, CheckOrigin, Lock, POLL, Phase, Problem, Slot, may_start_check};
 use crate::services::UpdateServices;
 use crate::settings::SharedSettings;
 use crate::state::Core;
@@ -40,13 +40,12 @@ pub fn wire(window: &ReixaWindow, settings: &SharedSettings, services: UpdateSer
 }
 
 impl Updater {
-    /// Starts the schedule: the first automatic check a minute from now (or when a day has passed
-    /// since the last successful one), and the watch for newer data. Also says "Updated to …" once
+    /// Starts the schedule: the first automatic check in a moment, and the watch for newer data. Also says "Updated to …" once
     /// after an update, and what a failed restart or a stopped installer left behind.
     pub fn start(&self) {
         crate::startup::apply(self);
         let now = self.now().as_second();
-        let earliest = now.saturating_add(i64::try_from(reixa_update::FIRST_CHECK_DELAY.as_secs()).unwrap_or(60));
+        let earliest = now.saturating_add(i64::try_from(reixa_update::FIRST_CHECK_DELAY.as_secs()).unwrap_or(2));
         self.core.state.borrow_mut().earliest = earliest;
         self.schedule();
         self.watch_newer_data();
@@ -65,6 +64,21 @@ impl Updater {
         }
         self.core.state.borrow_mut().dismissed = None;
         self.check(CheckOrigin::NewerData);
+    }
+
+    /// Whether only the licence page can be reached. A change plans a check for now, because what counts as an offer
+    /// changes with it.
+    pub fn set_locked(&self, lock: Lock) {
+        {
+            let mut state = self.core.state.borrow_mut();
+            let locked = lock == Lock::Locked;
+            if state.locked == locked {
+                return;
+            }
+            state.locked = locked;
+            state.last_ended = None;
+        }
+        self.schedule();
     }
 
     /// Redraws every update text, after a change of language.

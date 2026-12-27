@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 21:48:20.930787
-+ Revised: 	2026/12/23 21:48:20.930787
++ Revised: 	2026/12/27 01:44:14.247822
 */
 
 //! What the updater remembers between runs, in a file of its own beside the layouts: the updater runs on the
@@ -22,7 +22,7 @@ const LOG: &str = "reixa::update";
 #[serde(default)]
 pub struct Settings {
     pub check_automatically: bool,
-    /// Seconds since 1970 of the last check that got an answer.
+    /// Seconds since 1970 of the last check that got an answer. It plans nothing: every start checks.
     pub last_check: Option<i64>,
     pub skipped_version: Option<String>,
     /// The version that ran last, to say "Updated to …" once.

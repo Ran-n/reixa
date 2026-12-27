@@ -247,6 +247,9 @@ msgstr "Buscando…"
 msgid "Check now"
 msgstr "Buscar agora"
 
+msgid "Check for updates now"
+msgstr "Buscar actualizacións agora"
+
 msgid "Update and restart"
 msgstr "Actualizar e reiniciar"
 
@@ -286,6 +289,3 @@ msgstr "Como conseguir unha clave"
 
 msgid "Licence"
 msgstr "Licenza"
-
-msgid "Back"
-msgstr "Volver"

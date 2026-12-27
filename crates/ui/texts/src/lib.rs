@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 21:48:17.589976
-+ Revised: 	2026/12/25 16:57:41.655713
++ Revised: 	2026/12/27 01:44:14.140585
 */
 
 //! Every text the Rust side puts on screen, in each interface language. The Slint screens translate their own
@@ -25,6 +25,14 @@ impl Language {
     pub fn from_locale(locale: &str) -> Self {
         let primary = locale.split(['-', '_']).next().unwrap_or_default();
         if primary.eq_ignore_ascii_case("gl") { Self::Galician } else { Self::English }
+    }
+
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::English => "en",
+            Self::Galician => "gl",
+        }
     }
 
     /// The name of its folder under `lang/`; the texts written in the screens themselves have none.

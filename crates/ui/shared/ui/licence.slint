@@ -1,7 +1,9 @@
 import { Button, LineEdit, ScrollView, Spinner } from "std-widgets.slint";
 import { Look } from "theme.slint";
 import { Heading, Note } from "parts.slint";
-import { Link } from "about.slint";
+import { Link, TextButton } from "about.slint";
+import { LanguagePicker } from "languages.slint";
+import { Update } from "update.slint";
 import { StainedGlass } from "stained.slint";
 
 export global Licence {
@@ -22,9 +24,7 @@ export global Licence {
     callback check();
 }
 
-// In place of everything else until there is a valid licence.
-export component KeyPage inherits ScrollView {
-    callback open-settings();
+component KeyForm inherits ScrollView {
     function send() { if !Licence.busy && Licence.key != "" { Licence.activate(Licence.key); } }
     content-width: self.visible-width;
     content-height: max(self.visible-height, card.preferred-height + 24px);
@@ -59,9 +59,20 @@ export component KeyPage inherits ScrollView {
             if Licence.busy: HorizontalLayout { alignment: center; Spinner { indeterminate: true; width: 24px; height: 24px; } }
             HorizontalLayout { alignment: center; spacing: 16px; Link { text: @tr("How to get a key"); url: Licence.key-page; } }
             Note { text: Licence.help; horizontal-alignment: center; }
-            HorizontalLayout { alignment: center; Button { text: @tr("Settings"); clicked => { root.open-settings(); } } }
+            if !Update.source-build: VerticalLayout {
+                spacing: 4px;
+                HorizontalLayout { alignment: center; TextButton { text: Update.checking ? @tr("Checking…") : @tr("Check for updates now"); enabled: !Update.checking && !Update.downloading; clicked => { Update.check-now(); } } }
+                Note { text: Update.status-line; horizontal-alignment: center; }
+            }
         }
     }
+}
+
+// In place of everything else until there is a valid licence.
+export component KeyPage inherits Rectangle {
+    KeyForm { }
+    // the only setting here; the others are inside
+    LanguagePicker { x: root.width - self.width - 8px; y: 8px; }
 }
 
 export component LicenceStanding inherits VerticalLayout {

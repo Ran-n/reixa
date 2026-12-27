@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:55:22.402719
-+ Revised: 	2026/12/25 16:57:41.355355
++ Revised: 	2026/12/27 01:44:14.032947
 */
 
 //! Draws the window without showing it. The pictures go to `target/pictures` to be looked at.
@@ -258,9 +258,10 @@ fn new_pages(paper: &MinimalSoftwareWindow, window: &ReixaWindow, s: &mut Snapsh
         seen.extend(pages::key_page(paper, window, look));
     }
     seen.push(editing::small_key_page(paper));
-    seen.push(pages::settings_without_a_licence(paper, window));
+    seen.extend(pages::the_corner_of_the_key_page(paper, window));
     pages::licensed(window);
     settle(paper);
+    seen.extend(pages::languages_in_settings(paper, window));
     seen
 }
 

@@ -2,11 +2,12 @@ import { Button, CheckBox, ComboBox, ScrollView } from "std-widgets.slint";
 import { Look } from "theme.slint";
 import { Heading, NameBox, Note } from "parts.slint";
 import { AboutPanel, LicencePage } from "about.slint";
+import { LanguagePicker } from "languages.slint";
 import { Update } from "update.slint";
 import { LicenceStanding } from "licence.slint";
 
 export struct SettingsView {
-    theme: int, language: int, drag-key: int, start-with-windows: bool,
+    theme: int, drag-key: int, start-with-windows: bool,
     pause: string, next-layout: string, next-cell: string, problem: string,
 }
 
@@ -61,7 +62,7 @@ component SettingsForm inherits VerticalLayout {
     HorizontalLayout {
         spacing: 12px;
         Text { text: @tr("Language"); color: Look.ink; vertical-alignment: center; horizontal-stretch: 1; }
-        ComboBox { width: 170px; model: [@tr("Like Windows"), "English", "Galego"]; current-index: root.view.language; selected => { root.next = root.view; root.next.language = self.current-index; root.edit(root.next); } }
+        LanguagePicker { named: true; }
     }
     Heading { text: @tr("Keyboard shortcuts"); }
     KeyRow { label: @tr("Pause or resume"); keys: root.view.pause; changed(t) => { root.next = root.view; root.next.pause = t; root.edit(root.next); } }

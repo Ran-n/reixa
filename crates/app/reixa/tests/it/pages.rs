@@ -1,18 +1,23 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 21:47:56.999132
-+ Revised: 	2026/12/23 21:47:56.999132
++ Revised: 	2026/12/27 01:44:14.060162
 */
 
 //! The key page, the update bar and their parts of Settings, in both looks and languages.
 
+use std::cell::Cell;
+use std::rc::Rc;
+
 use reixa::licence;
-use reixa_ui_shared::{Licence, ReixaWindow, Update, UpdateBanner};
+use reixa_ui_shared::{Languages, Licence, ReixaWindow, Update, UpdateBanner};
 use reixa_ui_texts::Language;
 use reixa_ui_texts::licence::{Day, Notice};
 use slint::ComponentHandle as _;
+use slint::platform::Key;
 use slint::platform::software_renderer::MinimalSoftwareWindow;
 
+use super::editing::press;
 use super::{Picture, click, picture, settle};
 
 /// Every notice in its longest language, with the page asking for a key and then for a check.
@@ -41,14 +46,66 @@ pub fn key_page(paper: &MinimalSoftwareWindow, window: &ReixaWindow, look: &str)
     seen
 }
 
-/// The page can be left for Settings, so a copy without a licence can still be updated.
-pub fn settings_without_a_licence(paper: &MinimalSoftwareWindow, window: &ReixaWindow) -> Picture {
-    assert!(!window.get_in_settings());
+/// Without a licence the language is the only setting, in the corner, and updates can still be looked for.
+pub fn the_corner_of_the_key_page(paper: &MinimalSoftwareWindow, window: &ReixaWindow) -> Vec<Picture> {
+    let update = window.global::<Update>();
+    update.set_status_line(reixa_ui_texts::update::status_line(Language::Galician, None, "").into());
+    let mut seen = Vec::new();
+    settle(paper);
+    let before = picture(paper, "key-corner-gl");
+    // Settings can't be reached, not even from the tray
     window.set_in_settings(true);
     settle(paper);
-    let seen = picture(paper, "key-settings-gl");
-    click(paper, (40.0, 24.0));
-    assert!(!window.get_in_settings(), "Back leads to the key page");
+    assert!(picture(paper, "key-corner-gl") == before);
+    window.set_in_settings(false);
+    let picked = Rc::new(Cell::new(None));
+    let p = Rc::clone(&picked);
+    let languages = window.global::<Languages>();
+    languages.on_choose(move |i| p.set(Some(i)));
+    languages.set_current(1);
+    for (look, scheme) in [("light", 1), ("dark", 2)] {
+        window.set_theme(scheme);
+        settle(paper);
+        click(paper, (1110.0, 24.0));
+        settle(paper);
+        seen.push(picture(paper, &format!("languages-{look}")));
+        click(paper, (1000.0, 65.0));
+        assert_eq!(picked.take(), Some(0), "English");
+        click(paper, (1110.0, 24.0));
+        press(paper, Key::Escape);
+        press(paper, Key::Return);
+        assert_eq!(picked.take(), None, "Escape closes the list");
+        settle(paper);
+    }
+    let asked = Rc::new(Cell::new(0));
+    let a = Rc::clone(&asked);
+    update.on_check_now(move || a.set(a.get() + 1));
+    click(paper, (570.0, 466.0));
+    assert_eq!(asked.get(), 1, "updates can be looked for");
+    seen
+}
+
+/// The same control in Settings: the flag, the name and an arrow; the keyboard works it too.
+pub fn languages_in_settings(paper: &MinimalSoftwareWindow, window: &ReixaWindow) -> Vec<Picture> {
+    let picked = Rc::new(Cell::new(None));
+    let p = Rc::clone(&picked);
+    let languages = window.global::<Languages>();
+    languages.on_choose(move |i| p.set(Some(i)));
+    languages.set_current(0);
+    window.set_in_settings(true);
+    let mut seen = Vec::new();
+    for (look, scheme) in [("light", 1), ("dark", 2)] {
+        window.set_theme(scheme);
+        settle(paper);
+        click(paper, (690.0, 240.0));
+        press(paper, Key::DownArrow);
+        settle(paper);
+        seen.push(picture(paper, &format!("settings-languages-{look}")));
+        press(paper, Key::Return);
+        assert_eq!(picked.take(), Some(1), "Galego");
+        settle(paper);
+    }
+    window.set_in_settings(false);
     seen
 }
 

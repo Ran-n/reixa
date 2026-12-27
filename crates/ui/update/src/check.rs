@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 18:35:17.149686
-+ Revised: 	2026/12/23 21:48:19.495562
++ Revised: 	2026/12/27 01:44:14.167916
 */
 
 //! A check of the release sources: started on its own thread, its answer recorded, reported and
@@ -10,7 +10,7 @@
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
 
-use reixa_update::{ReleaseError, Status, Want, check, forge_sources};
+use reixa_update::{Ended, ReleaseError, Status, Want, check, forge_sources};
 use semver::Version;
 
 use crate::events::tell;
@@ -60,10 +60,10 @@ impl Updater {
         }
     }
 
-    /// The skipped version a check is asked with: none for a check for newer data, which
-    /// ignores it, else the one the settings hold.
+    /// The skipped version a check is asked with: none for a check for newer data or while the app is
+    /// locked, which ignore it, else the one the settings hold.
     fn skipped_for(&self, origin: CheckOrigin) -> Option<Version> {
-        if origin == CheckOrigin::NewerData {
+        if origin == CheckOrigin::NewerData || self.core.state.borrow().locked {
             return None;
         }
         self.skipped_now()
@@ -96,9 +96,10 @@ impl Updater {
     }
 
     /// Records an answer and plans the next check. A check whose skipped version changed while it
-    /// ran is asked again, so a Skip or Stop skipping pressed meanwhile is respected.
+    /// ran is asked again, so a Skip or Stop skipping pressed meanwhile is respected, and so is a licence
+    /// that came or went.
     fn complete_check(&self, origin: CheckOrigin, asked: Option<Version>, status: Status) {
-        if origin != CheckOrigin::NewerData && is_stale(asked.as_ref(), self.skipped_now().as_ref()) {
+        if is_stale(asked.as_ref(), self.skipped_for(origin).as_ref()) {
             log::info!(target: LOG, "the skipped version changed during the check; checking again");
             self.check(origin);
             return;
@@ -107,11 +108,12 @@ impl Updater {
         self.after_work();
     }
 
-    /// Stores the answer: the status line, the offer, the failure time and a successful check's time.
+    /// Stores the answer: the status line, the offer, when the check ended and a successful check's time.
     fn record(&self, origin: CheckOrigin, status: Status) {
         let now = self.now();
         let time = now.to_zoned_datetime(self.core.services.local.clone()).strftime("%H:%M").to_string();
         let failed = matches!(status, Status::Failed(_));
+        let ended = if failed || matches!(status, Status::NoBuild(_)) { Ended::AskSoon } else { Ended::Answered };
         {
             let mut state = self.core.state.borrow_mut();
             match &status {
@@ -119,7 +121,7 @@ impl Updater {
                 Status::Failed(_) => {}
                 _ => state.offer = None,
             }
-            state.failed_at = failed.then(|| now.as_second());
+            state.last_ended = Some((now.as_second(), ended));
             set_check_problem(&mut state.problem, origin, &status);
             state.status = Some(Recorded { status, time });
         }

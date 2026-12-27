@@ -1,21 +1,24 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:55:22.022152
-+ Revised: 	2026/12/25 16:57:41.317963
++ Revised: 	2026/12/27 01:44:13.979700
 */
 
 //! Turns what the keeper knows into what the window draws.
 
 use reixa_layout::{Cell, DragKey, Grid, Rect, Settings, Span, Theme, WhenFull, same_program};
-use reixa_ui_shared::{CellView, GridView, LineView, MonitorChoice, MonitorView, ReixaWindow, RuleView, SettingsView};
+use reixa_ui_shared::{
+    CellView, GridView, Languages, LineView, MonitorChoice, MonitorView, ReixaWindow, RuleView, SettingsView,
+};
 use reixa_windows::monitors::MonitorInfo;
-use slint::{ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle as _, ModelRc, SharedString, VecModel};
 
 use crate::keeper::Snapshot;
 
 /// In the order of the list in the settings.
 pub const DRAG_KEYS: [DragKey; 4] = [DragKey::Shift, DragKey::Ctrl, DragKey::Alt, DragKey::None];
-pub const LANGUAGES: [&str; 3] = ["", "en", "gl"];
+/// In the order of the list of languages.
+pub const LANGUAGES: [&str; 2] = ["en", "gl"];
 
 /// What the user has clicked in the picture.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -83,6 +86,9 @@ pub fn draw(window: &ReixaWindow, s: &Snapshot, chosen: Chosen) {
         s.save_error.as_ref().map(|_| reixa_ui_texts::not_saved(crate::language::of(&s.document.settings.language)));
     window.set_message(unsaved.unwrap_or_default().into());
     window.set_settings(settings_view(settings, &s.refused));
+    let code = crate::language::of(&settings.language).code();
+    let current = LANGUAGES.iter().position(|l| *l == code).unwrap_or(0);
+    window.global::<Languages>().set_current(current as i32);
     draw_picture(window, s, chosen);
     draw_grid(window, s, chosen);
 }
@@ -235,10 +241,8 @@ fn refresh<T: Clone + PartialEq + 'static>(model: &ModelRc<T>, new: Vec<T>, repl
 }
 
 fn settings_view(s: &Settings, refused: &[String]) -> SettingsView {
-    let language = LANGUAGES.iter().position(|l| *l == s.language).unwrap_or(0);
     SettingsView {
         theme: theme_number(s.theme),
-        language: language as i32,
         drag_key: DRAG_KEYS.iter().position(|k| *k == s.drag_key).unwrap_or(0) as i32,
         start_with_windows: s.start_with_windows,
         pause: s.shortcuts.pause.as_str().into(),

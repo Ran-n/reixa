@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 21:47:54.904793
-+ Revised: 	2026/12/25 16:57:41.234588
++ Revised: 	2026/12/27 01:44:13.952803
 */
 
 //! One run of the app: the start, the tray and the window, and the clean end. Reixa lives in the tray; its
@@ -20,6 +20,7 @@ use reixa_layout::{Document, Layout, Settings};
 use reixa_storage::Loaded;
 use reixa_ui_shared::{ReixaTray, ReixaWindow};
 use reixa_ui_texts::Language;
+use reixa_ui_update::rules::Lock;
 use reixa_ui_update::{SharedSettings, Updater};
 use reixa_windows::autostart;
 use reixa_windows::instance::{self, Instance, Request, Show};
@@ -145,6 +146,8 @@ fn build(places: &Places, document: Document) -> Result<Screen, Box<dyn Error>> 
     actions::connect(&window, &desk);
     about::fill(&window);
     connect_tray(&tray, &window, &desk);
+    let t = tray.as_weak();
+    window.on_news(move |news| t.upgrade().iter().for_each(|tray| tray.set_news(news.clone())));
     let updates = SharedSettings::load(places.updater(), spoken);
     let services = updating::services(&places.cache, places.copy);
     if places.copy == Copy::Real {
@@ -268,6 +271,7 @@ impl Screen {
     fn obey_licence(&self) {
         let status = self.client.status();
         self.desk.keeper.allow(if status.is_licensed() { Holding::Allowed } else { Holding::Locked });
+        self.updater.set_locked(if status.is_licensed() { Lock::Open } else { Lock::Locked });
         licence::draw(&self.window, &status, &self.answer.borrow(), self.updates.language());
     }
 

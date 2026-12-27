@@ -1,0 +1,7 @@
+<!--
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/27 01:30:07.860557
++ Revised: 	2026/12/27 01:30:07.860557
+-->
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 40"><clipPath id="arms"><path d="M30,20 H60 V40 Z M30,20 V40 H0 Z M30,20 H0 V0 Z M30,20 V0 H60 Z"/></clipPath><rect width="60" height="40" fill="#012169"/><path d="M0,0 L60,40 M60,0 L0,40" stroke="#ffffff" stroke-width="8"/><path d="M0,0 L60,40 M60,0 L0,40" stroke="#c8102e" stroke-width="5.3" clip-path="url(#arms)"/><path d="M30,0 V40 M0,20 H60" stroke="#ffffff" stroke-width="13.3"/><path d="M30,0 V40 M0,20 H60" stroke="#c8102e" stroke-width="8"/></svg>

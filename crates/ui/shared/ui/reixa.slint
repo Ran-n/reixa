@@ -10,7 +10,8 @@ import { StainedGlass } from "stained.slint";
 import { KeyPage, Licence } from "licence.slint";
 import { Update, UpdateBanner } from "update.slint";
 import { UpdateBar } from "update-bar.slint";
-export { Licence, Update, UpdateBanner, About, LicenceView, MonitorChoice, Look, CellView, LineView, MonitorView, GridView, RuleView, SettingsView }
+import { Languages } from "languages.slint";
+export { Languages, Licence, Update, UpdateBanner, About, LicenceView, MonitorChoice, Look, CellView, LineView, MonitorView, GridView, RuleView, SettingsView }
 
 export component ReixaWindow inherits Window {
     title: "Reixa";
@@ -85,6 +86,11 @@ export component ReixaWindow inherits Window {
     out property <string> empty-label: @tr("Empty");
     callback fill-cell(string);
 
+    // for the tray: what it says of a new version while the window is closed
+    callback news(string);
+    property <string> offered: Update.banner == UpdateBanner.offer ? Update.banner-text : "";
+    changed offered => { root.news(root.offered); }
+
     // under everything: a click on nothing lets go of the box being edited
     TouchArea { clicked => { Focus.away(); } }
     nowhere := FocusScope { width: 0; height: 0; }
@@ -94,12 +100,8 @@ export component ReixaWindow inherits Window {
         y: 0;
         if Update.banner != UpdateBanner.hidden: UpdateBar { }
         // elsewhere the line under the picture says it
-        if root.in-settings && root.message != "": HorizontalLayout { padding: 14px; Note { text: root.message; } }
-        if !Licence.licensed && !root.in-settings: KeyPage { open-settings => { root.in-settings = true; } }
-        if !Licence.licensed && root.in-settings: VerticalLayout {
-            HorizontalLayout { padding: 8px; alignment: start; Button { text: @tr("Back"); clicked => { root.in-settings = false; } } }
-            SettingsPage { wide: root.width >= 800px; view: root.settings; edit(v) => { root.edit-settings(v); } }
-        }
+        if (root.in-settings || !Licence.licensed) && root.message != "": HorizontalLayout { padding: 14px; Note { text: root.message; } }
+        if !Licence.licensed: KeyPage { }
         if Licence.licensed: HorizontalLayout {
             if root.left-panel: Rectangle {
                 width: 200px;
@@ -200,9 +202,12 @@ export component ReixaTray inherits SystemTrayIcon {
     callback quit();
     icon: @image-url("../../../../assets/logo.svg");
     title: "Reixa";
-    tooltip: root.paused ? @tr("Reixa (paused)") : "Reixa";
+    // the new version waiting, if any
+    in property <string> news;
+    tooltip: root.news != "" ? root.news : root.paused ? @tr("Reixa (paused)") : "Reixa";
     clicked => { root.open-window(); }
     Menu {
+        if root.news != "": MenuItem { title: root.news; activated => { root.open-window(); } }
         MenuItem { title: @tr("Open Reixa"); activated => { root.open-window(); } }
         MenuItem { title: root.paused ? @tr("Resume") : @tr("Pause"); activated => { root.toggle-pause(); } }
         MenuSeparator { }

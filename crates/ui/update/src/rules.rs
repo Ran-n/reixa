@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 18:35:17.535242
-+ Revised: 	2026/12/23 21:48:19.977425
++ Revised: 	2026/12/27 01:44:14.194704
 */
 
 //! The updater's rules, as plain data and functions with no window, thread or timer, so every one
@@ -70,6 +70,13 @@ pub enum CheckOrigin {
 pub enum AutoCheck {
     On,
     Off,
+}
+
+/// Whether the app shows only its licence page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lock {
+    Open,
+    Locked,
 }
 
 /// A failure the banner shows until its ×.

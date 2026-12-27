@@ -1,15 +1,17 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/22 18:35:18.264778
-+ Revised: 	2026/12/24 23:34:00.509714
++ Revised: 	2026/12/27 01:44:14.344923
 */
 
 //! The flows against a local forge with a signed release: checks and their answers, the download
 //! and the put-in-place, the quit and its restart, and the notes a run starts with.
 
+use std::time::Duration;
+
 use reixa_test_forge::Reply;
 use reixa_ui_update::Restart;
-use reixa_ui_update::rules::{CheckOrigin, Phase, Problem};
+use reixa_ui_update::rules::{CheckOrigin, Lock, Phase, Problem};
 use reixa_update::InstallError;
 
 use crate::support::{Options, Restart as Relaunch, Rig, Serve, WAIT};
@@ -98,6 +100,55 @@ fn newer_data_checks_at_once_even_when_skipped_and_automatic_checks_are_off() {
     rig.updater.newer_data();
     rig.updater.wait_for_work(WAIT);
     assert_eq!(offered(&rig).as_deref(), Some("1.1.0"));
+}
+
+/// The updater as the app runs it, a moment after the start.
+fn a_moment_later(options: Options, lock: Lock) -> Rig {
+    let rig = Rig::with(Options { automatic: true, ..options });
+    rig.updater.set_locked(lock);
+    i_slint_backend_testing::mock_elapsed_time(reixa_update::FIRST_CHECK_DELAY + Duration::from_millis(100));
+    rig.updater.wait_for_work(WAIT);
+    rig
+}
+
+#[test]
+fn every_start_checks_however_recent_the_last_check_was() {
+    let mut options = Options::serving(Serve::Newer);
+    options.settings.last_check = Some(1_800_000_000 - 5);
+    assert_eq!(offered(&a_moment_later(options, Lock::Open)).as_deref(), Some("1.1.0"));
+}
+
+/// Automatic checks off and the newer version skipped.
+fn quiet() -> Options {
+    let mut options = Options::serving(Serve::Newer);
+    options.settings.check_automatically = false;
+    options.settings.skipped_version = Some("1.1.0".to_owned());
+    options
+}
+
+#[test]
+fn with_automatic_checks_off_an_open_app_asks_nobody() {
+    let rig = a_moment_later(quiet(), Lock::Open);
+    assert_eq!((offered(&rig), rig.forge.hits("/github")), (None, 0));
+}
+
+#[test]
+fn a_locked_app_checks_all_the_same_and_offers_a_skipped_version() {
+    assert_eq!(offered(&a_moment_later(quiet(), Lock::Locked)).as_deref(), Some("1.1.0"));
+}
+
+#[test]
+fn the_window_tells_the_tray_of_an_offer() {
+    let rig = Rig::serving(Serve::Newer);
+    let told = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let t = std::rc::Rc::clone(&told);
+    rig.window.on_news(move |news| t.borrow_mut().push(news.to_string()));
+    check(&rig, CheckOrigin::User);
+    slint::platform::update_timers_and_animations();
+    rig.updater.dismiss();
+    slint::platform::update_timers_and_animations();
+    let told = told.borrow();
+    assert!(told.len() == 2 && told[0].contains("1.1.0") && told[1].is_empty(), "{told:?}");
 }
 
 #[test]

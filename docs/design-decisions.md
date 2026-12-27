@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 21:48:24.467667
-+ Revised: 	2026/12/24 23:47:31.707062
++ Revised: 	2026/12/27 01:44:14.376315
 -->
 
 # Design decisions
@@ -66,7 +66,7 @@ older runs that version's administrator's part. Another user of the computer can
 
 ## 6. The licence
 
-Reixa uses Clavren's client. Without a valid licence the keeper holds nothing, while Settings and updates still work, so that a copy can always be repaired.
+Reixa uses Clavren's client. Without a valid licence the keeper holds nothing and only the key page shows, with the language as its one setting. Updates still work there, so that a copy can always be repaired: Reixa looks for them whatever the switch in Settings says, offers a skipped version too, and the page has a link to look now.
 
 Reixa connects directly; it has no proxy setting.
 

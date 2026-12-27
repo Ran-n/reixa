@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 21:48:24.937050
-+ Revised: 	2026/12/25 16:57:41.923338
++ Revised: 	2026/12/27 01:44:14.403995
 -->
 
 # Reixa user guide
@@ -67,14 +67,14 @@ The icon's menu opens Reixa, pauses it, changes the layout and quits. While Reix
 | Start with Windows | Starts Reixa, hidden, when you sign in |
 | Key that shows the cells | Shift, Ctrl, Alt, or none |
 | Appearance | Light, dark, or like Windows |
-| Language | English, Galician, or like Windows |
+| Language | English or Galician. Until you choose, the one of Windows |
 | Keyboard shortcuts | Pause (`Ctrl+Alt+P`), next layout (`Ctrl+Alt+L`), next cell (`Ctrl+Alt+N`). Empty turns one off. Next cell changes places with the window there |
 
 Changes are saved as you make them.
 
 ## Updates
 
-Reixa looks for a new version once a day and shows a bar when there is one.
+Reixa looks for a new version each time it starts and every hour while it is open. It shows a bar when there is one, and its tray icon says so too.
 
 - **Update and restart** downloads it, checks its signature, installs it and opens Reixa again. When Reixa is installed for all users, Windows asks for administrator permission first; if you say no, Reixa stays open as it was. If someone else's password was used, Reixa doesn't open again by itself: open it from the Start menu.
 - **Skip this version** stays quiet until a newer one. **Stop skipping**, in Settings, undoes it.
@@ -83,7 +83,7 @@ Reixa looks for a new version once a day and shows a bar when there is one.
 ## Your licence
 
 One key works on one computer. Reixa confirms it once a day and works for 30 days without internet; **Settings › Licence** says until
-when. Without a valid licence Reixa holds no windows, but its settings and updates still work.
+when. Without a valid licence Reixa holds no windows. The language and updates still work on that page.
 
 ## Your files
 

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:55:20.425370
-+ Revised: 	2026/12/25 16:57:41.119803
++ Revised: 	2026/12/27 01:44:13.926097
 */
 
 //! What each button, box and drag in the window does.
@@ -10,7 +10,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use reixa_layout::{Cell, Document, Grid, Layout, Panels, Rule, Shortcuts, Theme, WhenFull};
-use reixa_ui_shared::{ReixaWindow, SettingsView};
+use reixa_ui_shared::{Languages, ReixaWindow, SettingsView};
 use slint::ComponentHandle as _;
 
 use crate::history::Undo;
@@ -71,6 +71,11 @@ pub fn connect(window: &ReixaWindow, desk: &Rc<Desk>) {
     window.on_undo(move || d.keeper.undo());
     let d = Rc::clone(desk);
     window.on_edit_settings(move |v| d.keeper.change(Undo::Not, move |doc, _| apply_settings(doc, &v)));
+    let d = Rc::clone(desk);
+    window.global::<Languages>().on_choose(move |i| {
+        let Some(code) = LANGUAGES.get(i as usize) else { return };
+        d.keeper.change(Undo::Not, |doc, _| (*code).clone_into(&mut doc.settings.language));
+    });
     let d = Rc::clone(desk);
     window.on_fold(move |left, right| {
         d.keeper.change(Undo::Not, move |doc, _| {
@@ -247,7 +252,6 @@ fn connect_rules(window: &ReixaWindow, desk: &Rc<Desk>) {
 fn apply_settings(doc: &mut Document, v: &SettingsView) {
     let s = &mut doc.settings;
     s.theme = [Theme::System, Theme::Light, Theme::Dark].get(v.theme as usize).copied().unwrap_or_default();
-    s.language = LANGUAGES.get(v.language as usize).copied().unwrap_or_default().to_owned();
     s.drag_key = DRAG_KEYS.get(v.drag_key as usize).copied().unwrap_or_default();
     s.start_with_windows = v.start_with_windows;
     let text = |t: &slint::SharedString| t.trim().to_owned();
