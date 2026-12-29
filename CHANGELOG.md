@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:15.000557
-+ Revised: 	2026/12/29 10:02:54.886078
++ Revised: 	2026/12/29 10:20:26.649095
 -->
 
 # Changelog
@@ -14,6 +14,10 @@ follow [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - Changed the pinned commit of Clavren 0.7.0, the licence check, to the one its tag has since its history was rewritten. The code Reixa uses is the same.
+
+### Security
+
+- Updated zbus to 5.19.1 for RUSTSEC-2026-0724. Only Linux builds use it, so Reixa for Windows was not affected.
 
 ## [0.5.0] - 2026-12-27
 
