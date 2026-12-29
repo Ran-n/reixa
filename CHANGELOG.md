@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 12:45:15.000557
-+ Revised: 	2026/12/27 01:44:36.380114
++ Revised: 	2026/12/29 10:02:54.886078
 -->
 
 # Changelog
@@ -10,6 +10,10 @@ All notable changes to Reixa. The format is [Keep a Changelog](https://keepachan
 follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+### Changed
+
+- Changed the pinned commit of Clavren 0.7.0, the licence check, to the one its tag has since its history was rewritten. The code Reixa uses is the same.
 
 ## [0.5.0] - 2026-12-27
 

@@ -803,7 +803,7 @@ dependencies = [
 [[package]]
 name = "clavren-client"
 version = "0.7.0"
-source = "git+https://github.com/Ran-n/clavren?tag=v0.7.0#0300bbda72d4bb2cbf5db85f7ad70b5889d7e657"
+source = "git+https://github.com/Ran-n/clavren?tag=v0.7.0#defbf73f7382955d4ba6cce2f669e5b103a2aae8"
 dependencies = [
  "chrono",
  "clavren-protocol",
@@ -822,7 +822,7 @@ dependencies = [
 [[package]]
 name = "clavren-protocol"
 version = "0.7.0"
-source = "git+https://github.com/Ran-n/clavren?tag=v0.7.0#0300bbda72d4bb2cbf5db85f7ad70b5889d7e657"
+source = "git+https://github.com/Ran-n/clavren?tag=v0.7.0#defbf73f7382955d4ba6cce2f669e5b103a2aae8"
 dependencies = [
  "base64",
  "blake3",
